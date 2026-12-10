@@ -6,7 +6,7 @@
 
 基于 **腾讯云 EdgeOne Pages (Makers)** 与 **Makers PostgreSQL**（HTTPS Data API + SQL RPC 原子自增）的单管理员、高并发不丢数网站访问量统计服务，100% 兼容 **Vercount** 与 **不蒜子（Busuanzi）** 前端标签及 `/api/v2/log`、`/api/v1/log` 接口。
 
-> 若需使用旧版无数据库 EdgeOne Blob 存储版本，可切换至仓库的 [`blob`](../../tree/blob) 分支。
+> 若使用旧版无数据库 EdgeOne Blob 存储版本，可切换至仓库的 [`blob`](../../tree/blob) 分支。
 
 ## 核心特性
 

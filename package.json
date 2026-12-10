@@ -13,6 +13,7 @@
     "terser": "^5.36.0"
   },
   "dependencies": {
+    "@edgeone/makers-pg": "^0.0.2",
     "@edgeone/pages-blob": "^0.0.19"
   }
 }

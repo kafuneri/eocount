@@ -2,18 +2,20 @@
   <a href="README.en.md">English</a>
 </div>
 
-# Eocount — 腾讯云 EdgeOne 强一致网站流量计数器
+# Eocount — 腾讯云 EdgeOne 网站流量计数器（PostgreSQL 版）
 
-基于 **腾讯云 EdgeOne Pages (Makers)** 的单管理员、零外部数据库、国内低延迟网站访问量统计服务，使用 **EdgeOne Blob（`consistency: "strong"` 强一致读 + `context.waitUntil` 后台写）** 存储，100% 兼容 **Vercount** 与 **不蒜子（Busuanzi）** 前端标签及 `/api/v2/log`、`/api/v1/log` 接口。
+基于 **腾讯云 EdgeOne Pages (Makers)** 与 **Makers PostgreSQL**（HTTPS Data API + SQL RPC 原子自增）的单管理员、高并发不丢数网站访问量统计服务，100% 兼容 **Vercount** 与 **不蒜子（Busuanzi）** 前端标签及 `/api/v2/log`、`/api/v1/log` 接口。
+
+> 若需使用旧版无数据库 EdgeOne Blob 存储版本，可切换至仓库的 [`blob`](../../tree/blob) 分支。
 
 ## 核心特性
 
-- **国内极速 & 强一致不丢数**：强一致读取当前计数后内存 `+1` 立即返回，`context.waitUntil` 后台异步落盘，兼顾 200–500ms 响应速度与跨运营商、跨省切换绝不丢数。
-- **零外部数据库**：全托管于单个 EdgeOne Pages 项目（`Edge Functions + EdgeOne Blob + 纯静态前端`），无需 Redis 或 PostgreSQL，零保活与运维成本。
+- **真原子不丢数 & 国内低延迟**：单次 `db.rpc()` 在数据库事务与行锁内原子完成 PV `+1`、UV 去重判断与每日趋势更新，高并发零竞态丢数。
+- **全托管无运维**：`Edge Functions + EdgeOne Makers PostgreSQL + 纯静态前端`，无需自建服务器或维护数据库连接池。
 - **双协议无缝兼容**：同时支持 `vercount_value_*` 与 `busuanzi_value_*` 标签及 `*_container_*` 容器显隐，支持 PJAX / Astro ViewTransitions 防重入防抖与 `window.eocountFetch()` / `window.vercountFetch()`。
-- **64 桶访客去重**：基于 `SHA-256(host|ip|ua)` 的短哈希分桶存储（`sites/<域名>/uv/<桶>.json`），大幅节省 Blob 写入配额。
-- **近 30 天每日趋势统计**：自动在 `sites/<域名>/summary.json` 中维护最近 30 天每日访问量（`daily`），零额外读写配额即可在后台查看趋势柱状图与今日新增。
-- **单管理员后台（`/admin.html`）**：支持中英双语切换、站点置顶收藏与隐藏测试域名、分批进度条加载、按脏数据增量保存、JSON 一键备份与 `Math.max` 合并导入。
+- **主键级访客去重**：基于 `SHA-256(host|ip|ua)` 的短哈希存入 PostgreSQL 主键表 `eocount_visitors`，结合 RLS 隔离保护（仅服务端私钥可访问）。
+- **近 30 天每日趋势统计**：自动在 `eocount_sites.daily` 中保留最近 30 天每日访问量，后台可视化展示趋势柱状图与今日新增。
+- **单管理员后台（`/admin.html`）**：支持中英双语、站点收藏置顶与隐藏、页面搜索/排序/修改/低访问量批量清理，以及兼容旧版 Blob 导出 JSON 的一键备份与合并导入。
 
 ## 快速接入
 
@@ -41,25 +43,28 @@
 
 ## EdgeOne Pages 部署指南
 
-1. Fork 或克隆本仓库，在 **腾讯云 EdgeOne Pages** 控制台新建项目并关联 GitHub 仓库（框架预设选择 `None` / 静态，构建命令会自动读取 `edgeone.json`）。
-2. 在项目 **存储 → Blob 存储** 中确认已开通 Blob（首次访问会自动创建存储空间）。
-3. 在项目 **设置 → 环境变量** 中配置以下变量并**重新部署**：
+1. Fork 或克隆本仓库，在 **腾讯云 EdgeOne Pages (Makers)** 控制台新建项目并关联仓库（`edgeone.json` 会自动配置构建与路由）。
+2. 在控制台 **存储 → PostgreSQL** 创建一个数据库（建议选 **广州 `ap-guangzhou`**），进入该数据库的 **SQL 编辑器** 执行本仓库 [`db/schema.sql`](db/schema.sql) 完成建表、RLS 锁权与原子函数初始化。
+3. 在数据库的 **项目绑定** 中绑定本项目，变量前缀建议设为 **`EOCOUNT_PG`**（也兼容默认 **`MY_PG`**）。
+4. 在项目 **设置 → 环境变量** 中配置以下业务变量并**重新部署**（`EOCOUNT_PG_*` 会由项目绑定自动注入）：
 
 | 变量名 | 必填 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
+| `EOCOUNT_PG_URL` | 是（自动注入） | - | Makers PostgreSQL Data API 地址（兼容 `MY_PG_URL`） |
+| `EOCOUNT_PG_SECRET_KEY` | 是（自动注入） | - | Makers PostgreSQL 服务端私钥（兼容 `MY_PG_SECRET_KEY`） |
 | `ADMIN_PASSWORD` | 是 | - | `/admin.html` 后台登录密码 |
 | `ADMIN_SESSION_SECRET` | 推荐 | 回退使用 `ADMIN_PASSWORD` | HMAC-SHA256 Cookie 签名密钥 |
-| `BLOB_STORE_NAME` | 否 | `eocount-data` | EdgeOne Blob 存储空间名称 |
 | `ALLOWED_DOMAINS` | 推荐 | 空（放行全部） | 允许统计的域名白名单，逗号分隔，支持通配符（如 `*.example.com`） |
 | `FILTER_BOTS` | 否 | `true` | 是否过滤常见爬虫/脚本（命中时只读不递增） |
 | `AUTO_MIGRATE_BUSUANZI` | 否 | `false` | 首次访问某站点/页面时是否尝试从不蒜子拉取历史基数 |
 
-4. （可选）在 **域名管理** 中绑定自己的已备案自定义域名（如 `eocount.example.com`），即可免签名 Token 直接使用。
+5. （可选）在 **域名管理** 中绑定自己的自定义域名（如 `eocount.example.com`）。
 
-## 从 Vercount / 不蒜子迁移
+## 从旧版 Blob / Vercount / 不蒜子迁移
 
-- **从不蒜子迁移**：直接把原有 `busuanzi.ibruce.info` 脚本替换为 Eocount 的 `/js` 脚本地址；如需自动继承旧基数，可开启 `AUTO_MIGRATE_BUSUANZI=true`。
-- **从 Vercount 迁移**：在后台 `/admin.html` → **备份** 中使用简化 JSON 格式批量导入历史数据（支持选「取较大值合并」）：
+- **从旧版 Blob 分支迁移**：先在原后台导出 JSON 备份（可勾选包含访客去重桶），切换到 PostgreSQL 版 `/admin.html` → **备份** 直接导入即可（完全兼容原格式）。
+- **从不蒜子迁移**：直接替换脚本地址；如需自动继承旧基数，可开启 `AUTO_MIGRATE_BUSUANZI=true`。
+- **从 Vercount 迁移**：在后台 `/admin.html` → **备份** 中使用简化 JSON 格式导入历史数据：
   ```json
   {
     "items": [
@@ -71,12 +76,13 @@
 
 ## 本地开发与调试
 
+将控制台复制的 `.env` 保存为项目根目录 `.env.local` 后：
+
 ```bash
 npm install
 npm run build
 npm run validate
 npx edgeone makers dev
-npm run preview
 ```
 
 ## 开源协议

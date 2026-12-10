@@ -2,8 +2,7 @@
  * Shared handler for /api/v1/log and /api/v2/log.
  */
 
-import { getStorage } from './blob-adapter.js';
-import { normalizeUrl } from './hash.js';
+import { getCounts, recordVisit } from './counter-service.js';
 import {
   corsPreflightResponse,
   getClientIp,
@@ -11,7 +10,8 @@ import {
   isDomainAllowed,
   jsonResponse,
 } from './cors.js';
-import { getCounts, recordVisit } from './counter-service.js';
+import { normalizeUrl } from './hash.js';
+import { getDb } from './pg-adapter.js';
 
 function formatResponse(version, counts, message, status = 200) {
   if (version === 'v1') {
@@ -54,8 +54,8 @@ export async function handleLogGet(context, version = 'v2') {
   }
 
   try {
-    const kv = getStorage(env);
-    const counts = await getCounts(kv, normalized.host, normalized.path);
+    const db = getDb(env);
+    const counts = await getCounts(db, normalized.host, normalized.path);
     return formatResponse(version, counts, 'Data retrieved successfully', 200);
   } catch (err) {
     return jsonResponse(
@@ -97,25 +97,23 @@ export async function handleLogPost(context, version = 'v2') {
   }
 
   try {
-    const kv = getStorage(env);
+    const db = getDb(env);
     const ua = request.headers.get('user-agent') || '';
     const skipBot = env?.FILTER_BOTS !== 'false' && isBotUserAgent(ua);
 
     if (skipBot) {
-      const counts = await getCounts(kv, normalized.host, normalized.path, 'strong');
+      const counts = await getCounts(db, normalized.host, normalized.path);
       return formatResponse(version, counts, 'Bot request (read-only)', 200);
     }
 
     const ip = getClientIp(request);
-    const waitUntil = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : null;
     const counts = await recordVisit(
-      kv,
+      db,
       normalized.host,
       normalized.path,
       ip,
       ua,
-      env,
-      waitUntil
+      env
     );
     return formatResponse(version, counts, 'Data updated successfully', 200);
   } catch (err) {

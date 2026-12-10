@@ -4,19 +4,21 @@
 
 # Eocount
 
-A lightweight, serverless website traffic counter (PV/UV) built on **Tencent Cloud EdgeOne Pages (Makers)** and **EdgeOne Blob** (`consistency: "strong"` reads + `context.waitUntil` background writes). Designed as a fast, zero-database, drop-in replacement for **Vercount** and **Busuanzi**.
+A lightweight, serverless website traffic counter (PV/UV) built on **Tencent Cloud EdgeOne Pages (Makers)** and **Makers PostgreSQL** (HTTPS Data API + atomic SQL RPC). Designed as a fast, zero-race-condition, drop-in replacement for **Vercount** and **Busuanzi**.
+
+> For the legacy database-less EdgeOne Blob edition, see the [`blob`](../../tree/blob) branch.
 
 ## Features
 
-- **Fast & Strong Consistency**: Performs strong-consistency reads, computes `+1` immediately in memory for fast response (200–500ms), and persists updates asynchronously via `context.waitUntil` with automatic retries.
-- **Zero External Database**: Runs entirely inside a single EdgeOne Pages project (`Edge Functions + EdgeOne Blob + static HTML`). No external Redis or PostgreSQL required.
+- **Atomic Writes & Low Latency**: A single `db.rpc()` call performs PV increment, primary-key UV deduplication, and 30-day daily trend updates atomically inside PostgreSQL row locks — zero lost counts under concurrency.
+- **Managed Serverless Stack**: Runs on `Edge Functions + Makers PostgreSQL + static HTML` with zero connection pools or self-hosted servers to manage.
 - **Drop-in Vercount & Busuanzi Compatibility**:
   - Supports both `vercount_value_*` and `busuanzi_value_*` DOM IDs plus `*_container_*` visibility toggling.
   - Exposes `/api/v2/log` (Vercount v2 format) and `/api/v1/log` (flat JSON).
   - Built-in PJAX / Astro ViewTransitions anti-double-count debounce plus `window.eocountFetch()` / `window.vercountFetch()`.
-- **64-Bucket UV Deduplication**: Shards `SHA-256(host|ip|ua)` short hashes across 64 buckets (`sites/<host>/uv/<bucket>.json`) to save Blob writes.
-- **Zero-Overhead 30-Day Daily Trend**: Stores daily PV counts in existing `sites/<host>/summary.json` (`daily`, pruned to the latest 30 days) with zero extra Blob requests.
-- **Bilingual Admin Dashboard (`/admin.html`)**: Single-admin cookie auth, domain pinning & hiding, chunked progress loading, dirty-only batch saving, and JSON export/import (`Math.max` merge or overwrite).
+- **Primary-Key UV Deduplication**: Stores `SHA-256(host|ip|ua)` short hashes in PostgreSQL (`eocount_visitors`) protected by RLS (`service_role` only).
+- **30-Day Daily Trend**: Automatically aggregates per-day views inside `eocount_sites.daily` (pruned to the latest 30 days) for dashboard visualization.
+- **Bilingual Admin Dashboard (`/admin.html`)**: Single-admin cookie auth, domain pinning & hiding, page search/sort/edit, bulk prune for low-view pages, and JSON export/import (fully backwards-compatible with legacy Blob backups).
 
 ## Quick Usage
 
@@ -44,24 +46,26 @@ Site Visitors: <span id="vercount_value_site_uv">Loading</span>
 
 ## Deployment on EdgeOne Pages
 
-1. Fork this repository and create a new project in **Tencent Cloud EdgeOne Pages** (`edgeone.json` configures build and rewrites automatically).
-2. Ensure **Blob Storage** is enabled in the project console (the store is created automatically on first write).
-3. Configure the environment variables below and **redeploy**:
+1. Fork this repository and create a new project in **Tencent Cloud EdgeOne Pages (Makers)** (`edgeone.json` configures build and rewrites automatically).
+2. Create a **Makers PostgreSQL** database in the console and run [`db/schema.sql`](db/schema.sql) inside the **SQL Editor**.
+3. Bind the database to your project with prefix **`EOCOUNT_PG`** (or default **`MY_PG`**).
+4. Configure the environment variables below and **redeploy** (`EOCOUNT_PG_*` variables are injected automatically by the database binding):
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `EOCOUNT_PG_URL` | Yes (bound) | - | Makers PostgreSQL Data API URL (also accepts `MY_PG_URL`) |
+| `EOCOUNT_PG_SECRET_KEY` | Yes (bound) | - | Makers PostgreSQL service secret key (also accepts `MY_PG_SECRET_KEY`) |
 | `ADMIN_PASSWORD` | Yes | - | Password for `/admin.html` |
 | `ADMIN_SESSION_SECRET` | Recommended | `ADMIN_PASSWORD` | Secret key for HMAC-SHA256 session cookies |
-| `BLOB_STORE_NAME` | No | `eocount-data` | EdgeOne Blob store name |
 | `ALLOWED_DOMAINS` | Recommended | Empty (allow all) | Comma-separated allowed domains (supports wildcards like `*.example.com`) |
 | `FILTER_BOTS` | No | `true` | Return read-only counts for known bots/crawlers |
 | `AUTO_MIGRATE_BUSUANZI` | No | `false` | Fetch initial baseline from Busuanzi on first visit |
 
-4. (Optional) Bind a custom domain in **Domain Management** for direct token-free access.
+5. (Optional) Bind a custom domain in **Domain Management** for direct token-free access.
 
-## Migrating Historical Data
+## Migrating Data
 
-In `/admin.html` → **Backup**, import historical totals in `Math.max` merge mode:
+In `/admin.html` → **Backup**, you can import either a full v2 backup JSON exported from the legacy Blob version (with or without UV buckets) or simplified historical totals in `Math.max` merge mode:
 ```json
 {
   "items": [
@@ -73,12 +77,13 @@ In `/admin.html` → **Backup**, import historical totals in `Math.max` merge mo
 
 ## Local Development
 
+Save your database environment variables into `.env.local` in the repository root, then run:
+
 ```bash
 npm install
 npm run build
 npm run validate
 npx edgeone makers dev
-npm run preview
 ```
 
 ## License

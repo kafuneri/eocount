@@ -312,7 +312,7 @@
       <div class="sidebar-footer">
         <div class="admin-meta">
           <div class="name" data-i18n="adminName">Admin</div>
-          <div class="sub" id="sidebarStoreInfo">EdgeOne Blob</div>
+          <div class="sub" id="sidebarStoreInfo">EdgeOne PostgreSQL</div>
         </div>
         <button class="btn secondary sm" id="logoutBtn" type="button" title="Sign Out">
           <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
@@ -540,7 +540,7 @@
         pruneEmpty: t => `当前没有浏览量小于 ${t} 的路径记录`,
         confirmPrune: (d, t, n, preview) => `确认删除站点 ${d} 下浏览量小于 ${t} 的 ${n} 条路径记录吗？\n\n${preview}\n\n此操作不可恢复（不会修改全站总浏览量）。`,
         prunedMsg: (n, t) => `已清除 ${n} 条浏览量小于 ${t} 的路径记录`,
-        envMeta: d => `存储模式：强一致（${d.blobStoreName}） | 域名白名单：${d.allowedDomains || '未限制'} | 爬虫过滤：${d.filterBots ? '开启' : '关闭'}`,
+        envMeta: d => `存储模式：PostgreSQL 强一致（${d.dbName || d.blobStoreName}） | 域名白名单：${d.allowedDomains || '未限制'} | 爬虫过滤：${d.filterBots ? '开启' : '关闭'}`,
       },
       en: {
         loginTitle: 'Eocount Dashboard', loginPrompt: 'Enter ADMIN_PASSWORD to sign in', loginBtn: 'Sign In', backHome: '← Back to Home',
@@ -586,7 +586,7 @@
         pruneEmpty: t => `No pages with fewer than ${t} views`,
         confirmPrune: (d, t, n, preview) => `Permanently delete ${n} pages under "${d}" with fewer than ${t} views?\n\n${preview}\n\nThis cannot be undone (site total PV is unchanged).`,
         prunedMsg: (n, t) => `Deleted ${n} pages with fewer than ${t} views`,
-        envMeta: d => `Storage: Strong (${d.blobStoreName}) | Whitelist: ${d.allowedDomains || 'All'} | Bot Filter: ${d.filterBots ? 'On' : 'Off'}`,
+        envMeta: d => `Storage: PostgreSQL Strong (${d.dbName || d.blobStoreName}) | Whitelist: ${d.allowedDomains || 'All'} | Bot Filter: ${d.filterBots ? 'On' : 'Off'}`,
       }
     };
 
@@ -733,67 +733,28 @@
     }
 
     async function fetchStatus() {
-      let cursor = null;
-      let baseData = null;
-      const mergedPagesByHost = {};
-      let totalSites = 0;
-      let totalPages = 0;
-
-      do {
-        const qs = new URLSearchParams({ includeSiteStats: 'false' });
-        if (cursor) qs.set('cursor', cursor);
-        const res = await api('/api/admin/status?' + qs.toString());
-        const d = res.data;
-        if (!baseData) baseData = d;
-        const summary = d.summary || {};
-        totalSites += Number(summary.totalSites || 0);
-        totalPages += Number(summary.totalPages || 0);
-        if (summary.pagesByHost) {
-          for (const [host, count] of Object.entries(summary.pagesByHost)) {
-            mergedPagesByHost[host] = (mergedPagesByHost[host] || 0) + Number(count || 0);
-          }
-        }
-        cursor = summary.nextCursor || null;
-      } while (cursor);
-
-      return {
-        ...baseData,
-        summary: {
-          ...(baseData?.summary || {}),
-          totalSites,
-          totalPages,
-          pagesByHost: mergedPagesByHost,
-        },
-      };
+      const res = await api('/api/admin/status');
+      return res.data;
     }
 
     async function fetchStatsPaged(params, onProgress) {
       const collected = [];
-      if (params.type === 'site') {
-        let offset = 0;
-        while (offset !== null) {
-          const qs = new URLSearchParams({ ...params, offset: String(offset), limit: '19' }).toString();
-          const res = await api('/api/admin/stats?' + qs);
-          collected.push(...(res.data.items || []));
-          if (onProgress) onProgress(collected.length, res.data.total ?? collected.length);
-          offset = res.data.nextOffset ?? null;
-        }
-        return collected;
-      }
-
       const knownTotal = params.host
         ? Number(statusData?.summary?.pagesByHost?.[params.host.replace(/:/g, '_')] || 0)
         : 0;
-      let cursor = null;
-      do {
-        const qsObj = { ...params, paginate: 'cursor', limit: '19' };
-        if (cursor) qsObj.cursor = cursor;
-        const res = await api('/api/admin/stats?' + new URLSearchParams(qsObj).toString());
+      let offset = 0;
+      while (offset !== null) {
+        const qs = new URLSearchParams({
+          ...params,
+          offset: String(offset),
+          limit: '200',
+        }).toString();
+        const res = await api('/api/admin/stats?' + qs);
         collected.push(...(res.data.items || []));
-        const totalHint = res.data.total ?? (knownTotal > 0 ? Math.max(knownTotal, collected.length) : 0);
+        const totalHint = res.data.total ?? (knownTotal > 0 ? Math.max(knownTotal, collected.length) : collected.length);
         if (onProgress) onProgress(collected.length, totalHint);
-        cursor = res.data.nextCursor ?? null;
-      } while (cursor);
+        offset = res.data.nextOffset ?? null;
+      }
       return collected;
     }
 
@@ -927,7 +888,9 @@
       document.getElementById('ovSub2').textContent = dict.across(visible.length);
       document.getElementById('ovSub3').textContent = dict.activeDomains(visible.length);
       document.getElementById('ovSub4').textContent = dict.across(visible.length);
-      document.getElementById('sidebarStoreInfo').textContent = (statusData.blobConnected ? 'Blob: ' : 'Disconnected: ') + statusData.blobStoreName;
+      const isDbOk = statusData.dbConnected ?? statusData.blobConnected;
+      const storeLabel = statusData.dbName || statusData.blobStoreName || 'postgresql';
+      document.getElementById('sidebarStoreInfo').textContent = (isDbOk ? 'PG: ' : 'Disconnected: ') + storeLabel;
       document.getElementById('overviewEnvMeta').textContent =
         dict.envMeta(statusData) + (hiddenCount > 0 ? ` | ${dict.hiddenNote(hiddenCount)}` : '');
 
@@ -1264,7 +1227,7 @@
         const dirtyPages = draftPages
           .filter(p => dirtyPagePaths.has(p.path))
           .map(p => ({ key: p.key, path: p.path, page_pv: p.views }));
-        const CHUNK = 15;
+        const CHUNK = 100;
         await api('/api/admin/stats', {
           method: 'PUT',
           body: JSON.stringify({
@@ -1327,7 +1290,7 @@
     window.deletePage = async function (key, path) {
       if (!confirm(I18N[currentLang].confirmDelPage(path))) return;
       if (key) {
-        await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ key }) });
+        await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ key, host: selectedDomain }) });
       }
       await loadAllData();
       selectDomain(selectedDomain, true);
@@ -1361,11 +1324,14 @@
       let deletedTotal = 0;
       try {
         const keys = targets.map(p => p.key);
-        const CHUNK = 15;
+        const CHUNK = 100;
         for (let i = 0; i < keys.length; i += CHUNK) {
           const batch = keys.slice(i, i + CHUNK);
           if (btnText) btnText.textContent = dict.pruningBtn(Math.min(i + batch.length, keys.length), keys.length);
-          const res = await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ keys: batch }) });
+          const res = await api('/api/admin/stats', {
+            method: 'DELETE',
+            body: JSON.stringify({ keys: batch, host: selectedDomain }),
+          });
           deletedTotal += Number(res.data?.deleted ?? batch.length);
         }
         targets.forEach(p => dirtyPagePaths.delete(p.path));
@@ -1477,11 +1443,17 @@
         const qs = new URLSearchParams({
           includeUv: String(includeUv),
           paginate: 'cursor',
-          limit: '19',
+          limit: '200',
         });
         if (cursor) qs.set('cursor', cursor);
         const res = await api('/api/admin/backup?' + qs.toString());
-        Object.assign(allEntries, res.data.entries || {});
+        for (const [k, v] of Object.entries(res.data.entries || {})) {
+          if (allEntries[k] && Array.isArray(allEntries[k].hashes) && Array.isArray(v?.hashes)) {
+            allEntries[k].hashes = Array.from(new Set([...allEntries[k].hashes, ...v.hashes]));
+          } else {
+            allEntries[k] = v;
+          }
+        }
         exportedAt = res.data.exportedAt || exportedAt;
         msg.textContent = `${Object.keys(allEntries).length} ...`;
         cursor = res.data.nextCursor || null;
@@ -1510,7 +1482,7 @@
 
         if (Array.isArray(parsed.items)) {
           const items = parsed.items;
-          const itemsChunk = mode === 'overwrite' ? 9 : 4;
+          const itemsChunk = 100;
           for (let i = 0; i < items.length; i += itemsChunk) {
             const chunk = items.slice(i, i + itemsChunk);
             msg.textContent = `${Math.min(i + itemsChunk, items.length)} / ${items.length} ...`;
@@ -1521,12 +1493,57 @@
         } else {
           const rawEntries = parsed.entries || parsed.data?.entries || {};
           const keys = Object.keys(rawEntries);
-          const entriesChunk = mode === 'overwrite' ? 18 : 9;
-          for (let i = 0; i < keys.length; i += entriesChunk) {
-            const chunkEntries = {};
-            for (const k of keys.slice(i, i + entriesChunk)) chunkEntries[k] = rawEntries[k];
-            msg.textContent = `${Math.min(i + entriesChunk, keys.length)} / ${keys.length} ...`;
-            const res = await api('/api/admin/backup', { method: 'POST', body: JSON.stringify({ entries: chunkEntries, mode }) });
+          const ENTRY_CHUNK = 100;
+          const UV_HASH_CHUNK = 1000;
+          const batches = [];
+          let cur = {};
+          let curEntries = 0;
+          let curHashes = 0;
+
+          const flushCur = () => {
+            if (curEntries > 0) {
+              batches.push({ entries: cur, doneKeys: curEntries });
+              cur = {};
+              curEntries = 0;
+              curHashes = 0;
+            }
+          };
+
+          for (const k of keys) {
+            const val = rawEntries[k];
+            const isUv = typeof k === 'string' && k.includes('/uv/') && Array.isArray(val?.hashes);
+            if (isUv) {
+              const hashes = val.hashes;
+              if (hashes.length === 0) continue;
+              if (hashes.length > UV_HASH_CHUNK) {
+                flushCur();
+                for (let j = 0; j < hashes.length; j += UV_HASH_CHUNK) {
+                  batches.push({
+                    entries: { [k]: { ...val, hashes: hashes.slice(j, j + UV_HASH_CHUNK) } },
+                    doneKeys: j + UV_HASH_CHUNK >= hashes.length ? 1 : 0,
+                  });
+                }
+              } else {
+                if (curEntries >= ENTRY_CHUNK || curHashes + hashes.length > UV_HASH_CHUNK) {
+                  flushCur();
+                }
+                cur[k] = val;
+                curEntries++;
+                curHashes += hashes.length;
+              }
+            } else {
+              if (curEntries >= ENTRY_CHUNK) flushCur();
+              cur[k] = val;
+              curEntries++;
+            }
+          }
+          flushCur();
+
+          let processedKeys = 0;
+          for (const b of batches) {
+            processedKeys += b.doneKeys;
+            msg.textContent = `${processedKeys} / ${keys.length} ...`;
+            const res = await api('/api/admin/backup', { method: 'POST', body: JSON.stringify({ entries: b.entries, mode }) });
             totalImported += res.data.imported || 0;
             totalSkipped += res.data.skipped || 0;
           }

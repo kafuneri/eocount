@@ -227,7 +227,7 @@
       <div class="container hero-inner">
         <div class="eo-badge">
           <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
-          <span data-i18n="heroBadge">EdgeOne Pages · Strong Consistency Blob</span>
+          <span data-i18n="heroBadge">EdgeOne Pages · PostgreSQL Atomic Storage</span>
         </div>
         <h1>Eocount</h1>
         <p class="hero-sub" data-i18n="heroSub">Straightforward, Fast, and Reliable Website Counter.</p>
@@ -381,8 +381,8 @@ if (typeof window.eocountFetch === 'function') {
             <div class="feature-icon">
               <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
             </div>
-            <h3 data-i18n="f2Title">Blob 强一致存储</h3>
-            <p data-i18n="f2Desc">启用 consistency: "strong" 强一致读写，跨运营商（联通/电信）切换绝不丢数。</p>
+            <h3 data-i18n="f2Title">PostgreSQL 原子计数</h3>
+            <p data-i18n="f2Desc">基于 Makers PostgreSQL RPC 行锁原子自增，高并发下绝不丢数。</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">
@@ -409,15 +409,15 @@ if (typeof window.eocountFetch === 'function') {
             <div class="feature-icon">
               <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
             </div>
-            <h3 data-i18n="f6Title">零外部数据库</h3>
-            <p data-i18n="f6Desc">无需额外维护 Redis 或 PostgreSQL，单项目全托管在 EdgeOne，几乎零维护成本。</p>
+            <h3 data-i18n="f6Title">全托管无运维</h3>
+            <p data-i18n="f6Desc">单项目全托管在 EdgeOne（Edge Functions + Makers PostgreSQL），无需自建服务器。</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">
               <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </div>
-            <h3 data-i18n="f7Title">64 桶 UV 去重</h3>
-            <p data-i18n="f7Desc">基于 IP + UA 的 SHA-256 短哈希分桶去重，兼顾精度并极大节省 Blob 写入配额。</p>
+            <h3 data-i18n="f7Title">主键防重 UV 去重</h3>
+            <p data-i18n="f7Desc">基于 IP + UA 的 SHA-256 短哈希主键去重，数据库级并发防重复计入。</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">
@@ -433,7 +433,7 @@ if (typeof window.eocountFetch === 'function') {
 
   <footer>
     <div class="container footer-inner">
-      <span>Powered by Tencent Cloud EdgeOne Pages &amp; Blob · Eocount</span>
+      <span>Powered by Tencent Cloud EdgeOne · PostgreSQL · Eocount</span>
       <a href="/admin.html" data-i18n="footerAdmin">Admin Dashboard</a>
     </div>
   </footer>
@@ -442,9 +442,9 @@ if (typeof window.eocountFetch === 'function') {
     var I18N = {
       zh: {
         navUsage: '使用指南', navFeatures: '核心特性', navDashboard: '管理后台',
-        heroBadge: 'EdgeOne Pages · 强一致存储',
+        heroBadge: 'EdgeOne Pages · PostgreSQL 原子存储',
         heroSub: '简单、快速、可靠的网站流量计数器',
-        heroDesc: '不蒜子计数器完美替代方案 · 由腾讯云 EdgeOne 提供强一致存储支持',
+        heroDesc: '不蒜子计数器完美替代方案 · 由腾讯云 EdgeOne 与 Makers PostgreSQL 提供强一致原子存储',
         statPagePv: '本文阅读量', statSitePv: '本站总访问量', statSiteUv: '本站总访客数',
         btnTrigger: '点击刷新', btnGuide: '接入指南',
         hintIdle: '等待首次统计请求...', hintLoading: '正在请求统计接口...',
@@ -460,18 +460,18 @@ if (typeof window.eocountFetch === 'function') {
         btnCopy: '复制', btnCopied: '已复制',
         featTitle: '核心特性', featSub: '专为国内备案域名与自托管博客打造的无服务器统计服务',
         f1Title: '边缘节点加速', f1Desc: '托管于腾讯云 EdgeOne 全球及国内边缘节点，彻底告别海外节点晚高峰抽风与 502 错误。',
-        f2Title: '强一致存储', f2Desc: '启用强一致读写模式，跨运营商跨省切换绝不丢数，数据持久化可靠保存。',
+        f2Title: 'PostgreSQL 原子计数', f2Desc: '基于 Makers PostgreSQL RPC 行锁原子递增，跨运营商与高并发绝不丢数。',
         f3Title: 'POST 精准上报', f3Desc: '使用 POST 请求传递当前地址，不再依赖过时的 Referrer 方法，实现移动端 / Firefox / Safari 的准确统计。',
         f4Title: '安全防刷保护', f4Desc: '采用 JSON 接口替代 JSONP 回调杜绝 CSRF 攻击，并支持域名白名单与爬虫只读过滤。',
         f5Title: '双协议无缝兼容', f5Desc: '同时兼容不蒜子与 Vercount 标签及 v1/v2 接口，无需修改现有页面结构即可无缝切换。',
-        f6Title: '零外部数据库', f6Desc: '无需额外维护 Redis 或 PostgreSQL，单项目全托管在 EdgeOne，零保活、零维护成本。',
-        f7Title: '64 桶访客去重', f7Desc: '基于 IP 与 UA 的短哈希分桶去重，兼顾统计精度并极大节省 Blob 写入配额。',
+        f6Title: '全托管无运维', f6Desc: '单项目全托管于 EdgeOne（Edge Functions + Makers PostgreSQL），无需自备服务器或连接池。',
+        f7Title: '主键防重 UV 去重', f7Desc: '基于 IP 与 UA 的 SHA-256 短哈希结合数据库主键去重，高并发精准不重复计入。',
         f8Title: '灵活后台与迁移', f8Desc: '内置单管理员后台，支持可视化修改 PV/UV 基数、一键 JSON 备份与历史数据导入。',
         footerAdmin: '管理后台',
       },
       en: {
         navUsage: 'Usage', navFeatures: 'Features', navDashboard: 'Dashboard',
-        heroBadge: 'EdgeOne Pages · Strong Consistency Blob',
+        heroBadge: 'EdgeOne Pages · PostgreSQL Atomic Storage',
         heroSub: 'Straightforward, Fast, and Reliable Website Counter.',
         heroDesc: 'Drop-in replacement for Busuanzi &amp; Vercount · Powered by Tencent Cloud EdgeOne.',
         statPagePv: 'Page View', statSitePv: 'Site Total Visits', statSiteUv: 'Site Total Visitors',
@@ -489,12 +489,12 @@ if (typeof window.eocountFetch === 'function') {
         btnCopy: 'Copy', btnCopied: 'Copied',
         featTitle: 'Features', featSub: 'Serverless traffic counter built for EdgeOne Pages & self-hosted blogs',
         f1Title: 'Edge Acceleration', f1Desc: 'Hosted on Tencent Cloud EdgeOne global & mainland edge nodes, free from 502s and peak-hour drops.',
-        f2Title: 'Strong Consistency Blob', f2Desc: 'Strong-consistency reads and writes ensure zero lost counts across ISPs and provinces.',
+        f2Title: 'PostgreSQL Atomic Writes', f2Desc: 'Database row-level locks via RPC guarantee zero lost counts across ISPs and concurrent bursts.',
         f3Title: 'Accurate POST Tracking', f3Desc: 'Uses POST instead of legacy Referrer headers for accurate tracking on mobile, Firefox, and Safari.',
         f4Title: 'CSRF-Safe & Anti-Abuse', f4Desc: 'JSON responses prevent CSRF attacks from JSONP, with domain whitelist and bot read-only filtering.',
         f5Title: 'Dual Protocol Compatible', f5Desc: 'Drop-in compatible with both Busuanzi & Vercount span tags and v1/v2 APIs.',
-        f6Title: 'Zero External Database', f6Desc: 'No Redis or PostgreSQL to maintain — hosted entirely in a single EdgeOne project.',
-        f7Title: '64-Bucket UV Dedup', f7Desc: 'Shards SHA-256(host|ip|ua) hashes across 64 buckets for accuracy and minimal Blob writes.',
+        f6Title: 'Managed Serverless Stack', f6Desc: 'Runs cleanly on EdgeOne Edge Functions + Makers PostgreSQL without maintaining your own server.',
+        f7Title: 'Primary-Key UV Dedup', f7Desc: 'Deduplicates SHA-256(host|ip|ua) visitor hashes via PostgreSQL primary keys with zero race conditions.',
         f8Title: 'Admin & Data Migration', f8Desc: 'Built-in single-admin dashboard for editing PV/UV counts and JSON backup/import.',
         footerAdmin: 'Admin Dashboard',
       },

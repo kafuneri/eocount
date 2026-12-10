@@ -3,22 +3,36 @@ import { corsPreflightResponse, jsonResponse } from '../../_shared/cors.js';
 import {
   buildPageKey,
   buildSiteKey,
+  buildUvKey,
+  getBucketHex,
   getPathHash16,
   isPageKey,
   isSiteKey,
   isUvKey,
   normalizeUrl,
 } from '../../_shared/hash.js';
-import {
-  getJson,
-  getStorage,
-  listKeys,
-  mapConcurrent,
-  putJson,
-} from '../../_shared/blob-adapter.js';
+import { callRpc, execQuery, getDb } from '../../_shared/pg-adapter.js';
 
-function matchesBackupKey(key, includeUv) {
-  return isSiteKey(key) || isPageKey(key) || (includeUv && isUvKey(key));
+function parseStageCursor(raw) {
+  if (!raw || typeof raw !== 'string') {
+    return { stage: 's', offset: 0 };
+  }
+  const m = raw.match(/^([spu]):(\d+)$/);
+  if (m) {
+    return { stage: m[1], offset: Math.max(0, parseInt(m[2], 10) || 0) };
+  }
+  return { stage: 's', offset: 0 };
+}
+
+function hostFromKeyPart(safeHost, incomingHost) {
+  if (incomingHost && typeof incomingHost === 'string' && incomingHost.trim()) {
+    return incomingHost.trim().toLowerCase();
+  }
+  const clean = String(safeHost || '').trim().toLowerCase();
+  if (/^(.+)_(\d+)$/.test(clean)) {
+    return clean.replace(/_(\d+)$/, ':$1');
+  }
+  return clean;
 }
 
 export function onRequestOptions() {
@@ -32,99 +46,82 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    const store = getStorage(env);
+    const db = getDb(env);
     const url = new URL(request.url);
-    const MAX_OPS = 20;
-    const MAX_LIMIT = 19;
-    const MAX_LIST_CALLS = 8;
-    const MAX_LEGACY_LIST_CALLS = 6;
-
     const includeUv = url.searchParams.get('includeUv') === 'true';
-    const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+    const { stage, offset } = parseStageCursor(url.searchParams.get('cursor'));
     const limit = Math.min(
-      MAX_LIMIT,
-      Math.max(1, parseInt(url.searchParams.get('limit') || String(MAX_LIMIT), 10) || MAX_LIMIT)
+      200,
+      Math.max(1, parseInt(url.searchParams.get('limit') || '200', 10) || 200)
     );
-    const useCursor = url.searchParams.get('paginate') === 'cursor' || url.searchParams.has('cursor');
-    const reqCursor = url.searchParams.get('cursor') || undefined;
+    const uvLimit = 1000;
 
-    if (useCursor) {
-      const matchedKeys = [];
-      let cursor = reqCursor;
-      let listCalls = 0;
-      let done = false;
-
-      while (listCalls < MAX_LIST_CALLS) {
-        const targetCount = Math.min(limit, MAX_OPS - (listCalls + 1));
-        const need = targetCount - matchedKeys.length;
-        if (need <= 0) break;
-
-        const res = await listKeys(store, { prefix: 'sites/', cursor, limit: need, retries: 1 });
-        listCalls++;
-        for (const k of res.keys) {
-          if (matchesBackupKey(k, includeUv)) {
-            matchedKeys.push(k);
-          }
-        }
-        if (res.complete || !res.cursor) {
-          cursor = null;
-          done = true;
-          break;
-        }
-        cursor = res.cursor;
-      }
-
-      const values = await mapConcurrent(matchedKeys, (k) => getJson(store, k, 'strong', 1), 5);
-      const entries = {};
-      for (let i = 0; i < matchedKeys.length; i++) {
-        if (values[i] !== null) {
-          entries[matchedKeys[i]] = values[i];
-        }
-      }
-
-      return jsonResponse({
-        status: 'success',
-        data: {
-          exportedAt: new Date().toISOString(),
-          version: 2,
-          total: null,
-          nextOffset: null,
-          nextCursor: done ? null : cursor,
-          count: Object.keys(entries).length,
-          entries,
-        },
-      });
-    }
-
-    const allKeys = [];
-    let cursor = undefined;
-    let listCalls = 0;
-
-    while (listCalls < MAX_LEGACY_LIST_CALLS) {
-      const res = await listKeys(store, { prefix: 'sites/', cursor, retries: 1 });
-      listCalls++;
-      for (const k of res.keys) {
-        if (matchesBackupKey(k, includeUv)) {
-          allKeys.push(k);
-        }
-      }
-      if (res.complete || !res.cursor) {
-        cursor = undefined;
-        break;
-      }
-      cursor = res.cursor;
-    }
-
-    const truncated = Boolean(cursor);
-    const effectiveLimit = Math.min(limit, Math.max(1, MAX_OPS - listCalls));
-    const pagedKeys = allKeys.slice(offset, offset + effectiveLimit);
-    const nextOffset = offset + pagedKeys.length < allKeys.length ? offset + pagedKeys.length : null;
-    const values = await mapConcurrent(pagedKeys, (k) => getJson(store, k, 'strong', 1), 5);
     const entries = {};
-    for (let i = 0; i < pagedKeys.length; i++) {
-      if (values[i] !== null) {
-        entries[pagedKeys[i]] = values[i];
+    let nextCursor = null;
+
+    if (stage === 's') {
+      const rows = await execQuery(
+        () =>
+          db
+            .from('eocount_sites')
+            .select('host,site_pv,site_uv,daily,updated_at')
+            .order('host', { ascending: true })
+            .range(offset, offset + limit),
+        1
+      );
+      const hasMore = rows.length > limit;
+      for (const row of rows.slice(0, limit)) {
+        entries[buildSiteKey(row.host)] = {
+          host: row.host,
+          site_pv: Number(row.site_pv || 0),
+          site_uv: Number(row.site_uv || 0),
+          ...(row.daily && Object.keys(row.daily).length > 0 ? { daily: row.daily } : {}),
+          updatedAt: row.updated_at ? Date.parse(row.updated_at) : Date.now(),
+        };
       }
+      nextCursor = hasMore ? `s:${offset + limit}` : 'p:0';
+    } else if (stage === 'p') {
+      const rows = await execQuery(
+        () =>
+          db
+            .from('eocount_pages')
+            .select('host,path_hash,path,page_pv,updated_at')
+            .order('host', { ascending: true })
+            .order('path_hash', { ascending: true })
+            .range(offset, offset + limit),
+        1
+      );
+      const hasMore = rows.length > limit;
+      for (const row of rows.slice(0, limit)) {
+        entries[buildPageKey(row.host, row.path_hash)] = {
+          host: row.host,
+          path: row.path,
+          page_pv: Number(row.page_pv || 0),
+          updatedAt: row.updated_at ? Date.parse(row.updated_at) : Date.now(),
+        };
+      }
+      nextCursor = hasMore ? `p:${offset + limit}` : includeUv ? 'u:0' : null;
+    } else if (stage === 'u' && includeUv) {
+      const rows = await execQuery(
+        () =>
+          db
+            .from('eocount_visitors')
+            .select('host,visitor_hash')
+            .order('host', { ascending: true })
+            .order('visitor_hash', { ascending: true })
+            .range(offset, offset + uvLimit),
+        1
+      );
+      const hasMore = rows.length > uvLimit;
+      for (const row of rows.slice(0, uvLimit)) {
+        const bucket = getBucketHex(row.visitor_hash);
+        const uvKey = buildUvKey(row.host, bucket);
+        if (!entries[uvKey]) {
+          entries[uvKey] = { host: row.host, bucket, hashes: [] };
+        }
+        entries[uvKey].hashes.push(row.visitor_hash);
+      }
+      nextCursor = hasMore ? `u:${offset + uvLimit}` : null;
     }
 
     return jsonResponse({
@@ -132,10 +129,9 @@ export async function onRequestGet({ request, env }) {
       data: {
         exportedAt: new Date().toISOString(),
         version: 2,
-        total: allKeys.length,
-        nextOffset,
-        nextCursor: null,
-        truncated,
+        total: null,
+        nextOffset: null,
+        nextCursor,
         count: Object.keys(entries).length,
         entries,
       },
@@ -170,146 +166,127 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    const store = getStorage(env);
-    const now = Date.now();
-    let imported = 0;
+    const db = getDb(env);
+    const siteMap = new Map();
+    const pageMap = new Map();
+    const visitorList = [];
     let skipped = 0;
 
-    const entriesToWrite = {};
-
     if (rawEntries && typeof rawEntries === 'object') {
-      for (const [k, v] of Object.entries(rawEntries)) {
-        if (isSiteKey(k) || isPageKey(k) || isUvKey(k)) {
-          entriesToWrite[k] = v;
+      for (const [key, incoming] of Object.entries(rawEntries)) {
+        if (!incoming || typeof incoming !== 'object') {
+          skipped++;
+          continue;
+        }
+        const parts = key.split('/');
+        const host = hostFromKeyPart(parts[1], incoming.host);
+        if (!host) {
+          skipped++;
+          continue;
+        }
+
+        if (isSiteKey(key)) {
+          siteMap.set(host, {
+            host,
+            site_pv: Math.max(0, Number(incoming.site_pv || 0)),
+            site_uv: Math.max(0, Number(incoming.site_uv || 0)),
+            daily:
+              incoming.daily && typeof incoming.daily === 'object' && !Array.isArray(incoming.daily)
+                ? incoming.daily
+                : {},
+          });
+        } else if (isPageKey(key)) {
+          const cleanPath =
+            typeof incoming.path === 'string' && incoming.path ? incoming.path : '/';
+          const pathHash =
+            parts[3]?.replace(/\.json$/i, '') || (await getPathHash16(cleanPath));
+          pageMap.set(`${host}|${pathHash}`, {
+            host,
+            path_hash: pathHash,
+            path: cleanPath,
+            page_pv: Math.max(0, Number(incoming.page_pv || 0)),
+          });
+        } else if (isUvKey(key)) {
+          const hashes = Array.isArray(incoming.hashes) ? incoming.hashes : [];
+          for (const h of hashes) {
+            if (typeof h === 'string' && h) {
+              visitorList.push({ host, visitor_hash: h });
+            }
+          }
         }
       }
     }
 
     if (simpleList) {
       for (const item of simpleList) {
-        if (!item?.url) continue;
+        if (!item?.url) {
+          skipped++;
+          continue;
+        }
         const norm = normalizeUrl(item.url);
-        if (!norm.valid) continue;
+        if (!norm.valid) {
+          skipped++;
+          continue;
+        }
         if (item.site_pv !== undefined || item.site_uv !== undefined) {
-          const sKey = buildSiteKey(norm.host);
-          entriesToWrite[sKey] = {
+          siteMap.set(norm.host, {
             host: norm.host,
-            site_pv: Number(item.site_pv || 0),
-            site_uv: Number(item.site_uv || 0),
-            updatedAt: now,
-          };
+            site_pv: Math.max(0, Number(item.site_pv || 0)),
+            site_uv: Math.max(0, Number(item.site_uv || 0)),
+            daily: {},
+          });
         }
         if (item.page_pv !== undefined) {
           const pathHash16 = await getPathHash16(norm.path);
-          const pKey = buildPageKey(norm.host, pathHash16);
-          entriesToWrite[pKey] = {
+          pageMap.set(`${norm.host}|${pathHash16}`, {
             host: norm.host,
+            path_hash: pathHash16,
             path: norm.path,
-            page_pv: Number(item.page_pv || 0),
-            updatedAt: now,
-          };
+            page_pv: Math.max(0, Number(item.page_pv || 0)),
+          });
         }
       }
     }
 
-    const entriesList = Object.entries(entriesToWrite);
-    const MAX_ENTRIES = mode === 'overwrite' ? 18 : 9;
-    if (entriesList.length > MAX_ENTRIES) {
+    const sites = Array.from(siteMap.values());
+    const pages = Array.from(pageMap.values());
+
+    const MAX_SITES = 200;
+    const MAX_PAGES = 200;
+    const MAX_VISITORS = 2000;
+    if (
+      sites.length > MAX_SITES ||
+      pages.length > MAX_PAGES ||
+      visitorList.length > MAX_VISITORS
+    ) {
       return jsonResponse(
         {
           status: 'error',
-          message: `Too many entries in a single import batch (${entriesList.length} > max ${MAX_ENTRIES} for mode "${mode}")`,
+          message: `Import batch exceeds limits (max ${MAX_SITES} sites, ${MAX_PAGES} pages, ${MAX_VISITORS} visitors)`,
         },
         400
       );
     }
 
-    async function processEntry([key, incoming]) {
-      if (!incoming || typeof incoming !== 'object') {
-        skipped++;
-        return;
-      }
-
-      if (mode === 'overwrite') {
-        await putJson(store, key, { ...incoming, updatedAt: now }, 1);
-        imported++;
-        return;
-      }
-
-      const existing = await getJson(store, key, 'strong', 1);
-      if (!existing) {
-        await putJson(store, key, { ...incoming, updatedAt: now }, 1);
-        imported++;
-        return;
-      }
-
-      if (isSiteKey(key)) {
-        const mergedPv = Math.max(Number(existing.site_pv || 0), Number(incoming.site_pv || 0));
-        const mergedUv = Math.max(Number(existing.site_uv || 0), Number(incoming.site_uv || 0));
-        if (mergedPv > Number(existing.site_pv || 0) || mergedUv > Number(existing.site_uv || 0)) {
-          await putJson(
-            store,
-            key,
-            {
-              ...existing,
-              host: incoming.host || existing.host,
-              site_pv: mergedPv,
-              site_uv: mergedUv,
-              updatedAt: now,
-            },
-            1
-          );
-          imported++;
-        } else {
-          skipped++;
-        }
-      } else if (isPageKey(key)) {
-        const mergedPv = Math.max(Number(existing.page_pv || 0), Number(incoming.page_pv || 0));
-        if (mergedPv > Number(existing.page_pv || 0)) {
-          await putJson(
-            store,
-            key,
-            {
-              ...existing,
-              host: incoming.host || existing.host,
-              path: incoming.path || existing.path,
-              page_pv: mergedPv,
-              updatedAt: now,
-            },
-            1
-          );
-          imported++;
-        } else {
-          skipped++;
-        }
-      } else if (isUvKey(key)) {
-        const prevHashes = Array.isArray(existing.hashes) ? existing.hashes : [];
-        const nextHashes = Array.isArray(incoming.hashes) ? incoming.hashes : [];
-        const merged = Array.from(new Set([...prevHashes, ...nextHashes]));
-        if (merged.length > prevHashes.length) {
-          await putJson(
-            store,
-            key,
-            {
-              ...existing,
-              host: incoming.host || existing.host,
-              hashes: merged,
-              updatedAt: now,
-            },
-            1
-          );
-          imported++;
-        } else {
-          skipped++;
-        }
-      }
-    }
-
-    await mapConcurrent(entriesList, processEntry, 5);
+    const result = await callRpc(
+      db,
+      'eocount_import_batch',
+      {
+        p_mode: mode,
+        p_sites: sites,
+        p_pages: pages,
+        p_visitors: visitorList,
+      },
+      1
+    );
 
     return jsonResponse({
       status: 'success',
-      data: { mode, imported, skipped },
+      data: {
+        mode,
+        imported: Number(result?.imported || 0),
+        skipped: skipped + Number(result?.skipped || 0),
+      },
     });
   } catch (err) {
     return jsonResponse({ status: 'error', message: err.message }, 500);

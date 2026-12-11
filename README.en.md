@@ -14,7 +14,7 @@ A lightweight, serverless website traffic counter (PV/UV) built on **Tencent Clo
 | :--- | :--- | :--- |
 | **Concurrency Safety** | Single `db.rpc()` row locks increment PV, dedup UV, and track daily totals atomically — **0 lost counts** | Strong read + `waitUntil` async write; sub-200ms concurrent bursts can hit a stale read window |
 | **Measured Latency** | Sync atomic commit in **~239 ms** (Guangzhou PG + Edge Functions) | **~250–500 ms** (strong read latency + background write) |
-| **UV Dedup Scaling** | Primary-key B-tree `eocount_visitors(host, visitor_hash)`, stays $O(\log N)$ | 64 sharded JSON arrays parsed & rewritten whole per new UV ($O(N)$) |
+| **UV Dedup Scaling** | Primary-key B-tree `eocount_visitors(host, visitor_hash)`, stays `O(log N)` | 64 sharded JSON arrays parsed & rewritten whole per new UV (`O(N)`) |
 | **Dashboard Capabilities** | Global Top Pages, server-side search/sort/pagination, single-SQL threshold prune, cloud-synced pin/hide | Client-side chunked fetch (bounded by 64 subrequest / 8 concurrency limits), chunked delete, local `localStorage` pin/hide |
 | **Free-Tier Quotas** | **100 MB** per DB (~8.1 MB system baseline, ~91.9 MB usable); **auto-pauses after 7 idle days** (backed up, one-click resume); no monthly read/write op cap in Beta | **1 GB** storage; **1M reads + 200k writes/lists + 10 GB egress/month**; **never pauses** |
 | **Backup Format** | Native relational `version: 3` JSON (`sites`, `pages`, `daily`, `visitors`) | Blob key-map `version: 2` JSON (`sites/*/summary.json`, `pages/*`, `uv/*`) |
@@ -363,8 +363,9 @@ DROP TABLE IF EXISTS
     - **Method B (Online Upstash REST API)**: Query `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` via read-only `SCAN` + `GET`/`HGETALL`/`PFCOUNT`/`SCARD` and export JSON. (When Vercount uses Redis HyperLogLog for UV, `PFCOUNT` accurately restores the `site_uv` baseline, though individual visitor hashes cannot be extracted from HyperLogLog; if a Redis Set stores visitor IDs, `SMEMBERS` can also populate `visitors`.)
   - Supported JSON import formats (default `MAX` merge mode is safe):
 
+**Format 1: Native `version: 3` (sites, pages, daily trends & visitors)**
+
 ```json
-// Format 1: Native version 3 (sites, pages, daily trends & visitors)
 {
   "version": 3,
   "data": {
@@ -376,8 +377,9 @@ DROP TABLE IF EXISTS
 }
 ```
 
+**Format 2: Simplified `items` array (for seeding site & page totals)**
+
 ```json
-// Format 2: Simplified items array (for seeding site & page totals)
 {
   "items": [
     { "url": "https://blog.example.com/", "site_pv": 25599, "site_uv": 9402 },

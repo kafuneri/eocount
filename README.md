@@ -14,7 +14,7 @@
 | :--- | :--- | :--- |
 | **并发准确性** | 单次 `db.rpc()` 事务内行锁原子递增，高并发 / 跨网刷新 **0 丢数** | 强一致读 + `waitUntil` 异步写，极短间隔（~200ms）并发可能读旧值 |
 | **实测响应耗时** | 同步落盘约 **~239 ms**（广州 PG + Edge Functions） | 强一致读 + 后台写约 **250–500 ms**（受 Blob `consistency: "strong"` 耗时影响） |
-| **UV 去重扩展** | 主键索引 `eocount_visitors(host, visitor_hash)`，$O(\log N)$ 恒快 | 64 个 JSON 桶按整桶反序列化读写，$O(N)$ 随总访客量线性增大 |
+| **UV 去重扩展** | 主键索引 `eocount_visitors(host, visitor_hash)`，`O(log N)` 恒快 | 64 个 JSON 桶按整桶反序列化读写，`O(N)` 随总访客量线性增大 |
 | **后台检索与清理** | 全站真实 Top 5、服务端搜索/排序/分页、单条 SQL 瞬时清理低访问页面、云端同步置顶/隐藏 | 浏览器分批拉取（受 64 次子请求 / 8 并发约束）、分批删除、本地 `localStorage` 置顶/隐藏 |
 | **免费版配额与边界** | 单库 **100 MB**（含约 8.1 MB 系统底噪，约 91.9 MB 可用）；**连续 7 天无请求自动休眠备份**（控制台一键恢复）；Beta 阶段暂未限制月度读写次数 | 总空间 **1 GB**；每月 **100 万次读 + 20 万次写/列举 + 10 GB 传输**；**永不休眠** |
 | **备份与迁移格式** | 原生结构化 `version: 3` JSON（`sites` / `pages` / `daily` / `visitors`） | Blob 目录映射 `version: 2` JSON（`sites/*/summary.json`、`pages/*`、`uv/*`） |
@@ -360,8 +360,9 @@ DROP TABLE IF EXISTS
     - **方法 B（在线 Upstash REST API）**：使用 `UPSTASH_REDIS_REST_URL` 与 `UPSTASH_REDIS_REST_TOKEN` 执行只读 `SCAN` + `GET`/`HGETALL`/`PFCOUNT`/`SCARD`（其中 Vercount 默认用 HyperLogLog 存 UV，可通过 `PFCOUNT` 准确恢复 `site_uv` 基数继续累加，但无法反推出原始访客哈希；若原 Redis 用 Set 存访客标识，则可通过 `SMEMBERS` 一并导入 `visitors`）。
   - 两种可导入 JSON 格式示例（默认使用 `max` 取较大值模式即可）：
 
+**格式 1：原生 `version: 3`（支持迁移站点、页面、每日趋势与访客哈希）**
+
 ```json
-// 格式 1：原生 version: 3（支持迁移站点、页面、每日趋势与访客哈希）
 {
   "version": 3,
   "data": {
@@ -373,8 +374,9 @@ DROP TABLE IF EXISTS
 }
 ```
 
+**格式 2：简化 `items` 数组（适合仅导入站点与页面总计数）**
+
 ```json
-// 格式 2：简化 items 数组（适合仅导入站点与页面总计数）
 {
   "items": [
     { "url": "https://blog.example.com/", "site_pv": 25599, "site_uv": 9402 },

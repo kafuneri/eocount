@@ -33,12 +33,15 @@ export async function onRequestGet({ request, env }) {
     topPages: [],
   };
 
+  const url = new URL(request.url);
+  const days = Math.min(365, Math.max(1, parseInt(url.searchParams.get('days') || '30', 10) || 30));
+
   try {
     const db = getDb(env);
     const data = await callRpc(
       db,
       'eocount_admin_overview',
-      { p_today: getTodayDateKey(), p_days: 30, p_top_limit: 5 },
+      { p_today: getTodayDateKey(), p_days: days, p_top_limit: 5 },
       1
     );
     dbConnected = true;
@@ -65,6 +68,7 @@ export async function onRequestGet({ request, env }) {
       allowedDomains: env?.ALLOWED_DOMAINS || '',
       filterBots: env?.FILTER_BOTS !== 'false',
       autoMigrateBusuanzi: env?.AUTO_MIGRATE_BUSUANZI === 'true',
+      trendDays: days,
       ...overview,
     },
   });

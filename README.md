@@ -14,8 +14,8 @@
 - **全托管无运维**：`Edge Functions + EdgeOne Makers PostgreSQL + 纯静态前端`，无需自建服务器或维护数据库连接池。
 - **双协议无缝兼容**：同时支持 `vercount_value_*` 与 `busuanzi_value_*` 标签及 `*_container_*` 容器显隐，支持 PJAX / Astro ViewTransitions 防重入防抖与 `window.eocountFetch()` / `window.vercountFetch()`。
 - **主键级访客去重**：基于 `SHA-256(host|ip|ua)` 的短哈希存入 PostgreSQL 主键表 `eocount_visitors`，结合 RLS 隔离保护（仅服务端私钥可访问）。
-- **近 30 天每日趋势统计**：自动在 `eocount_sites.daily` 中保留最近 30 天每日访问量，后台可视化展示趋势柱状图与今日新增。
-- **单管理员后台（`/admin.html`）**：支持中英双语、站点收藏置顶与隐藏、页面搜索/排序/修改/低访问量批量清理，以及兼容旧版 Blob 导出 JSON 的一键备份与合并导入。
+- **每日 PV + 新增 UV 趋势**：独立 `eocount_daily` 表按日原子累计访问量与新增访客数，后台可视化展示近 30 天趋势与今日新增。
+- **单管理员后台（`/admin.html`）**：支持中英双语、云端同步的站点置顶与隐藏、服务端实时检索/排序/分页、单条 SQL 按阈值清理低浏览量页面，以及 PostgreSQL 原生结构化 JSON 一键备份与导入。
 
 ## 快速接入
 
@@ -44,7 +44,7 @@
 ## EdgeOne Pages 部署指南
 
 1. Fork 或克隆本仓库，在 **腾讯云 EdgeOne Pages (Makers)** 控制台新建项目并关联仓库（`edgeone.json` 会自动配置构建与路由）。
-2. 在控制台 **存储 → PostgreSQL** 创建一个数据库（建议选 **广州 `ap-guangzhou`**），进入该数据库的 **SQL 编辑器** 执行本仓库 [`db/schema.sql`](db/schema.sql) 完成建表、RLS 锁权与原子函数初始化。
+2. 在控制台 **存储 → PostgreSQL** 创建一个数据库（建议选 **广州 `ap-guangzhou`**），进入该数据库的 **SQL 编辑器** 依次执行 [`db/01-tables.sql`](db/01-tables.sql) 与 [`db/02-admin-rpcs.sql`](db/02-admin-rpcs.sql) 完成建表、RLS 锁权与原子函数初始化。（如从旧版 3 表结构无损升级，先执行 [`db/migrate-v2.sql`](db/migrate-v2.sql) 再依次执行上述两份 SQL。）
 3. 在数据库的 **项目绑定** 中绑定本项目，变量前缀建议设为 **`EOCOUNT_PG`**（也兼容默认 **`MY_PG`**）。
 4. 在项目 **设置 → 环境变量** 中配置以下业务变量并**重新部署**（`EOCOUNT_PG_*` 会由项目绑定自动注入）：
 
@@ -60,11 +60,10 @@
 
 5. （可选）在 **域名管理** 中绑定自己的自定义域名（如 `eocount.example.com`）。
 
-## 从旧版 Blob / Vercount / 不蒜子迁移
+## 从不蒜子 / Vercount 迁移
 
-- **从旧版 Blob 分支迁移**：先在原后台导出 JSON 备份（可勾选包含访客去重桶），切换到 PostgreSQL 版 `/admin.html` → **备份** 直接导入即可（完全兼容原格式）。
 - **从不蒜子迁移**：直接替换脚本地址；如需自动继承旧基数，可开启 `AUTO_MIGRATE_BUSUANZI=true`。
-- **从 Vercount 迁移**：在后台 `/admin.html` → **备份** 中使用简化 JSON 格式导入历史数据：
+- **从 Vercount 或手动导入基数**：在后台 `/admin.html` → **备份** 中使用简化 JSON 格式导入历史数据：
   ```json
   {
     "items": [

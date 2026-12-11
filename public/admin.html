@@ -469,7 +469,7 @@
           <div class="card">
             <h2 data-i18n="backupTitle">JSON 备份与历史数据导入</h2>
             <div class="row" style="margin-bottom:14px;">
-              <label style="font-size:0.88rem;"><input type="checkbox" id="exportIncludeUv" /> <span data-i18n="includeUvLabel">导出时包含 UV 去重桶</span></label>
+              <label style="font-size:0.88rem;"><input type="checkbox" id="exportIncludeVisitors" /> <span data-i18n="includeVisitorsLabel">导出时包含访客去重记录</span></label>
               <button class="btn" id="exportBtn" type="button">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                 <span data-i18n="exportBtn">Export JSON</span>
@@ -505,42 +505,44 @@
         backDashBtn: '返回概览',
         cardPv: '总浏览量', cardUv: '总访客数', cardDomains: '接入站点', cardPages: '统计页面',
         across: n => `共 ${n} 个站点`, activeDomains: n => `${n} 个活跃站点`,
-        quickDomainsTitle: '站点管理', quickDomainsDesc: '添加站点并查看各站点汇总数据',
-        quickAnalyticsTitle: '访问统计', quickAnalyticsDesc: '按站点查看、编辑或删除页面与全站访问计数',
+        quickDomainsTitle: '站点管理', quickDomainsDesc: '添加站点、云端置顶/隐藏并查看单站指标',
+        quickAnalyticsTitle: '访问统计', quickAnalyticsDesc: '按站点实时检索、编辑或按阈值清理页面计数',
         quickGithubDesc: '查看 Eocount 项目源码与配置文档',
-        topPagesTitle: '热门页面', noPages: '暂无页面访问数据', viewsSuffix: ' 次浏览',
+        topPagesTitle: '全站热门页面', noPages: '暂无页面访问数据', viewsSuffix: ' 次浏览',
         addDomainTitle: '添加站点', addBtn: '添加', myDomainsTitle: '我的站点', noDomains: '暂无已记录站点，可先添加域名或等待接入访问。',
         viewAnalyticsBtn: '查看统计', deleteDomainBtn: '删除站点',
-        confirmDelDomain: d => `确认删除站点 ${d} 及其全部页面和访客数据吗？此操作不可恢复。`,
+        confirmDelDomain: d => `确认删除站点 ${d} 及其全部页面、趋势和访客记录吗？此操作不可恢复。`,
         selectDomainTitle: '选择站点', selectDomainEmpty: '请从上方选择一个站点查看并编辑统计数据。',
         saveChangesBtn: '保存修改', savingBtn: '保存中...', savedMsg: '保存成功',
         siteOverviewLabel: '站点总览', pageAnalyticsLabel: '页面明细', pagesSuffix: n => `（共 ${n} 个页面）`,
-        searchPh: '搜索路径...', addPagePh: '/posts/new-article', addPageBtn: '新增页面',
+        searchPh: '服务端搜索路径...', addPagePh: '/posts/new-article', addPageBtn: '新增页面',
         thPath: '路径', thViews: '浏览量',
         menuView: '打开页面', menuSave: '保存此行', menuDelete: '删除页面',
         confirmDelPage: p => `确认删除页面 ${p} 吗？`,
         rowsPerPage: '条/页', showingOf: (a, b) => `显示 ${a} / 共 ${b} 条`, pageOf: (p, t) => `第 ${p} / ${t} 页`,
         prevBtn: '上一页', nextBtn: '下一页',
-        loadingPages: (a, b) => b > 0 ? `正在加载页面明细：${a} / ${b}` : '正在加载页面明细...',
         showHiddenBtn: n => n > 0 ? `查看隐藏站点 (${n})` : '查看隐藏站点',
         hideHiddenBtn: '返回站点列表',
         noHiddenDomains: '暂无被隐藏的站点。',
-        hideTitle: '隐藏站点', unhideTitle: '取消隐藏',
-        favTitle: '收藏置顶', unfavTitle: '取消收藏',
+        hideTitle: '隐藏站点（云端同步）', unhideTitle: '取消隐藏',
+        favTitle: '置顶站点（云端同步）', unfavTitle: '取消置顶',
         hiddenBadge: '已隐藏', pinnedBadge: '置顶',
-        todayLabel: n => `今日 +${n}`, trendTitle: '近 30 天访问趋势', trendTotal30: n => `近 30 天共 ${n.toLocaleString()} 次`,
+        todayPvLabel: n => `今日 +${n}`, todayUvLabel: n => `今日新增 +${n}`,
+        pagesCountBadge: n => `${n} 页`,
+        trendTitle: '近 30 天访问趋势（PV / 新增 UV）',
+        trendTotal30: (pv, uv) => `近 30 天共 ${pv.toLocaleString()} 次浏览 · ${uv.toLocaleString()} 新增访客`,
         trendEmpty: '暂无每日趋势数据（新访问将自动开始累计）',
         hiddenNote: n => `已隐藏 ${n} 个站点`,
-        backupTitle: '备份与历史数据导入', includeUvLabel: '导出时包含访客去重桶', exportBtn: '一键导出文件',
-        modeMax: '取较大值合并', modeOverwrite: '强制覆盖', importBtn: '执行导入',
+        backupTitle: 'PostgreSQL 原生 JSON 备份与导入', includeVisitorsLabel: '导出时包含访客去重记录', exportBtn: '一键导出 JSON',
+        modeMax: '取较大值合并 (MAX)', modeOverwrite: '强制覆盖', importBtn: '执行导入',
         importDone: (i, s) => `导入完成：更新 ${i} 条，跳过 ${s} 条`, importErr: '导入失败: ', loginErr: '登录失败: ',
         prunePrefix: '删除 <', pruneSuffix: '次访问量记录',
         pruneBtn: n => n > 0 ? `清理 (${n})` : '清理',
-        pruningBtn: (done, total) => `清理中 ${done}/${total}...`,
+        pruningBtn: '清理中...',
         pruneEmpty: t => `当前没有浏览量小于 ${t} 的路径记录`,
-        confirmPrune: (d, t, n, preview) => `确认删除站点 ${d} 下浏览量小于 ${t} 的 ${n} 条路径记录吗？\n\n${preview}\n\n此操作不可恢复（不会修改全站总浏览量）。`,
+        confirmPrune: (d, t, n, preview) => `确认由 PostgreSQL 直接删除站点 ${d} 下浏览量小于 ${t} 的 ${n} 条路径记录吗？\n\n${preview}\n\n此操作不可恢复（不会修改全站总浏览量）。`,
         prunedMsg: (n, t) => `已清除 ${n} 条浏览量小于 ${t} 的路径记录`,
-        envMeta: d => `存储模式：PostgreSQL 强一致（${d.dbName || d.blobStoreName}） | 域名白名单：${d.allowedDomains || '未限制'} | 爬虫过滤：${d.filterBots ? '开启' : '关闭'}`,
+        envMeta: d => `存储：PostgreSQL (${d.dbName}) | 访客索引：${Number(d.totals?.totalVisitors || 0).toLocaleString()} | 白名单：${d.allowedDomains || '未限制'} | 爬虫过滤：${d.filterBots ? '开启' : '关闭'}`,
       },
       en: {
         loginTitle: 'Eocount Dashboard', loginPrompt: 'Enter ADMIN_PASSWORD to sign in', loginBtn: 'Sign In', backHome: '← Back to Home',
@@ -551,99 +553,67 @@
         backDashBtn: 'Back to Dashboard',
         cardPv: 'Page Views', cardUv: 'Unique Visitors', cardDomains: 'Domains', cardPages: 'Monitored Pages',
         across: n => `Across ${n} domains`, activeDomains: n => `${n} active domains`,
-        quickDomainsTitle: 'Domains', quickDomainsDesc: 'Manage your domains and inspect site totals',
-        quickAnalyticsTitle: 'Analytics', quickAnalyticsDesc: 'Update and manage your site & page analytics data',
+        quickDomainsTitle: 'Domains', quickDomainsDesc: 'Manage sites, cloud-synced pin/hide, and metrics',
+        quickAnalyticsTitle: 'Analytics', quickAnalyticsDesc: 'Server-side search, edit, and SQL-prune page views',
         quickGithubDesc: 'View the source code of Eocount',
-        topPagesTitle: 'Top Pages', noPages: 'No page data found.', viewsSuffix: ' views',
+        topPagesTitle: 'Global Top Pages', noPages: 'No page data found.', viewsSuffix: ' views',
         addDomainTitle: 'Add a domain', addBtn: 'Add', myDomainsTitle: 'My domains', noDomains: 'No domains added yet.',
         viewAnalyticsBtn: 'View Analytics', deleteDomainBtn: 'Delete',
-        confirmDelDomain: d => `Permanently delete domain "${d}" and all its pages & UV buckets?`,
+        confirmDelDomain: d => `Permanently delete domain "${d}" and all its pages, daily trends & visitors?`,
         selectDomainTitle: 'Select Domain', selectDomainEmpty: 'Select a domain above to view and update its analytics.',
         saveChangesBtn: 'Save Changes', savingBtn: 'Saving...', savedMsg: 'Counters updated successfully',
         siteOverviewLabel: 'SITE OVERVIEW', pageAnalyticsLabel: 'PAGE ANALYTICS', pagesSuffix: n => `(${n} pages)`,
-        searchPh: 'Search paths...', addPagePh: '/posts/new-article', addPageBtn: 'Add Page',
+        searchPh: 'Search paths on server...', addPagePh: '/posts/new-article', addPageBtn: 'Add Page',
         thPath: 'Path', thViews: 'Views',
         menuView: 'View page', menuSave: 'Save row', menuDelete: 'Delete',
         confirmDelPage: p => `Permanently delete monitored page "${p}"?`,
         rowsPerPage: 'rows per page', showingOf: (a, b) => `Showing ${a} of ${b} results`, pageOf: (p, t) => `${p} of ${t}`,
         prevBtn: 'Previous', nextBtn: 'Next',
-        loadingPages: (a, b) => b > 0 ? `Loading pages: ${a} / ${b}` : 'Loading pages...',
         showHiddenBtn: n => n > 0 ? `View Hidden (${n})` : 'View Hidden',
         hideHiddenBtn: 'Back to Domains',
         noHiddenDomains: 'No hidden domains.',
-        hideTitle: 'Hide domain', unhideTitle: 'Unhide domain',
-        favTitle: 'Pin / Favorite', unfavTitle: 'Unfavorite',
+        hideTitle: 'Hide domain (cloud synced)', unhideTitle: 'Unhide domain',
+        favTitle: 'Pin domain (cloud synced)', unfavTitle: 'Unpin domain',
         hiddenBadge: 'Hidden', pinnedBadge: 'Pinned',
-        todayLabel: n => `+${n} today`, trendTitle: 'Last 30 Days Trend', trendTotal30: n => `${n.toLocaleString()} views in 30d`,
+        todayPvLabel: n => `+${n} today`, todayUvLabel: n => `+${n} new today`,
+        pagesCountBadge: n => `${n} pages`,
+        trendTitle: 'Last 30 Days Trend (PV / New UV)',
+        trendTotal30: (pv, uv) => `${pv.toLocaleString()} views · ${uv.toLocaleString()} new visitors in 30d`,
         trendEmpty: 'No daily trend data yet (accumulates automatically on new visits)',
         hiddenNote: n => `${n} hidden`,
-        backupTitle: 'JSON Backup & Historical Import', includeUvLabel: 'Include UV dedup buckets on export', exportBtn: 'Export JSON',
-        modeMax: 'Merge Max (Math.max)', modeOverwrite: 'Overwrite', importBtn: 'Import',
-        importDone: (i, s) => `Imported ${i} entries, skipped ${s}`, importErr: 'Import failed: ', loginErr: 'Login failed: ',
+        backupTitle: 'PostgreSQL Native JSON Backup & Import', includeVisitorsLabel: 'Include visitor dedup records on export', exportBtn: 'Export JSON',
+        modeMax: 'Merge Max (MAX)', modeOverwrite: 'Overwrite', importBtn: 'Import',
+        importDone: (i, s) => `Imported ${i} rows, skipped ${s}`, importErr: 'Import failed: ', loginErr: 'Login failed: ',
         prunePrefix: 'Delete <', pruneSuffix: 'views',
         pruneBtn: n => n > 0 ? `Prune (${n})` : 'Prune',
-        pruningBtn: (done, total) => `Pruning ${done}/${total}...`,
+        pruningBtn: 'Pruning...',
         pruneEmpty: t => `No pages with fewer than ${t} views`,
-        confirmPrune: (d, t, n, preview) => `Permanently delete ${n} pages under "${d}" with fewer than ${t} views?\n\n${preview}\n\nThis cannot be undone (site total PV is unchanged).`,
+        confirmPrune: (d, t, n, preview) => `Permanently delete ${n} pages under "${d}" with fewer than ${t} views via SQL?\n\n${preview}\n\nThis cannot be undone (site total PV is unchanged).`,
         prunedMsg: (n, t) => `Deleted ${n} pages with fewer than ${t} views`,
-        envMeta: d => `Storage: PostgreSQL Strong (${d.dbName || d.blobStoreName}) | Whitelist: ${d.allowedDomains || 'All'} | Bot Filter: ${d.filterBots ? 'On' : 'Off'}`,
+        envMeta: d => `Storage: PostgreSQL (${d.dbName}) | Visitors: ${Number(d.totals?.totalVisitors || 0).toLocaleString()} | Whitelist: ${d.allowedDomains || 'All'} | Bot Filter: ${d.filterBots ? 'On' : 'Off'}`,
       }
     };
 
     let currentLang = localStorage.getItem('eocount:lang') || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
     let currentView = 'overview';
-    let statusData = null;
-    let allItems = [];
+    let overviewData = null; // { dbName, dbConnected, totals, sites, daily, topPages, ... }
+    let showHiddenDomains = false;
+
+    // Analytics view state (server-side driven)
     let selectedDomain = null;
+    let siteAnalytics = null; // { site, daily, totalPages, total, page, limit, pruneCount, pruneSamples, items }
     let draftSitePv = 0;
     let draftSiteUv = 0;
-    let draftPages = []; // [{ key, path, views }]
     let searchQuery = '';
-    let sortField = 'views';
+    let sortField = 'page_pv';
     let sortDir = 'desc';
-    let pageIndex = 0;
-    let pageSize = 10;
+    let pageNumber = 1;
+    let pageSize = 20;
     let pruneThreshold = 10;
-    let loadingPagesProgress = null; // { host, loaded, total } | null
-    let showHiddenDomains = false;
-    const dirtyPagePaths = new Set();
-
-    function loadStringSet(key) {
-      try {
-        const arr = JSON.parse(localStorage.getItem(key) || '[]');
-        return new Set(Array.isArray(arr) ? arr : []);
-      } catch { return new Set(); }
-    }
-    const favDomains = loadStringSet('eocount:favDomains');
-    const hiddenDomains = loadStringSet('eocount:hiddenDomains');
-
-    function saveDomainPrefs() {
-      localStorage.setItem('eocount:favDomains', JSON.stringify(Array.from(favDomains)));
-      localStorage.setItem('eocount:hiddenDomains', JSON.stringify(Array.from(hiddenDomains)));
-    }
-
-    window.toggleFavDomain = function (host) {
-      if (favDomains.has(host)) favDomains.delete(host);
-      else favDomains.add(host);
-      saveDomainPrefs();
-      renderOverview();
-      renderDomainsView();
-      if (currentView === 'analytics') renderAnalyticsView();
-    };
-
-    window.toggleHideDomain = function (host) {
-      if (hiddenDomains.has(host)) hiddenDomains.delete(host);
-      else hiddenDomains.add(host);
-      saveDomainPrefs();
-      renderOverview();
-      renderDomainsView();
-      if (currentView === 'analytics') renderAnalyticsView();
-    };
-
-    window.toggleShowHiddenDomains = function () {
-      showHiddenDomains = !showHiddenDomains;
-      renderDomainsView();
-    };
+    let searchTimer = null;
+    let pruneTimer = null;
+    let analyticsReqSeq = 0;
+    const dirtyEdits = new Map(); // path_hash -> { path_hash, path, page_pv }
 
     function safeDecode(s) {
       try { return decodeURIComponent(s); } catch { return s; }
@@ -673,7 +643,7 @@
         if (typeof dict[k] === 'string') el.textContent = dict[k];
       });
       switchView(currentView);
-      if (statusData) renderOverview();
+      if (overviewData) renderOverview();
       if (currentView === 'domains') renderDomainsView();
     }
 
@@ -697,104 +667,13 @@
       }
       if (view === 'domains') renderDomainsView();
       if (view === 'analytics') {
-        if (domainToSelect) selectDomain(domainToSelect, true);
+        if (domainToSelect) selectDomain(domainToSelect);
         else renderAnalyticsView();
       }
     };
 
-    function getDomainsGrouped(includeHidden = false) {
-      const map = new Map();
-      for (const item of allItems) {
-        const host = item.host;
-        if (!host) continue;
-        if (!map.has(host)) map.set(host, { name: host, sitePv: 0, siteUv: 0, daily: {}, pages: [] });
-        const d = map.get(host);
-        if (item.kind === 'site') {
-          d.sitePv = Number(item.site_pv || 0);
-          d.siteUv = Number(item.site_uv || 0);
-          d.daily = item.daily && typeof item.daily === 'object' ? item.daily : {};
-        }
-      }
-      let list = Array.from(map.values());
-      if (!includeHidden) {
-        list = list.filter(d => !hiddenDomains.has(d.name));
-      }
-      list.sort((a, b) => {
-        const favA = favDomains.has(a.name) ? 1 : 0;
-        const favB = favDomains.has(b.name) ? 1 : 0;
-        if (favA !== favB) return favB - favA;
-        return b.sitePv - a.sitePv;
-      });
-      list.forEach(d => {
-        const cached = domainPagesCache.get(d.name) || [];
-        d.pages = cached.map(p => ({ key: p.key, path: p.path || '/', views: Number(p.page_pv || 0) }));
-      });
-      return list;
-    }
-
-    async function fetchStatus() {
-      const res = await api('/api/admin/status');
-      return res.data;
-    }
-
-    async function fetchStatsPaged(params, onProgress) {
-      const collected = [];
-      const knownTotal = params.host
-        ? Number(statusData?.summary?.pagesByHost?.[params.host.replace(/:/g, '_')] || 0)
-        : 0;
-      let offset = 0;
-      while (offset !== null) {
-        const qs = new URLSearchParams({
-          ...params,
-          offset: String(offset),
-          limit: '200',
-        }).toString();
-        const res = await api('/api/admin/stats?' + qs);
-        collected.push(...(res.data.items || []));
-        const totalHint = res.data.total ?? (knownTotal > 0 ? Math.max(knownTotal, collected.length) : collected.length);
-        if (onProgress) onProgress(collected.length, totalHint);
-        offset = res.data.nextOffset ?? null;
-      }
-      return collected;
-    }
-
-    const domainPagesCache = new Map();
-
-    async function loadDomainPages(host, force = false, onProgress = null) {
-      if (!force && domainPagesCache.has(host)) return domainPagesCache.get(host);
-      const pages = await fetchStatsPaged({ type: 'page', host }, onProgress);
-      pages.sort((a, b) => Number(b.page_pv || 0) - Number(a.page_pv || 0));
-      domainPagesCache.set(host, pages);
-      return pages;
-    }
-
-    async function selectDomain(host, shouldRender = true) {
-      selectedDomain = host;
-      dirtyPagePaths.clear();
-      const d = getDomainsGrouped(true).find(x => x.name === host);
-      draftSitePv = d ? d.sitePv : 0;
-      draftSiteUv = d ? d.siteUv : 0;
-      pageIndex = 0;
-      searchQuery = '';
-      if (!domainPagesCache.has(host)) {
-        loadingPagesProgress = { host, loaded: 0, total: 0 };
-        draftPages = [];
-        if (shouldRender) renderAnalyticsView();
-      }
-      const pages = await loadDomainPages(host, false, (loaded, total) => {
-        if (selectedDomain === host) {
-          loadingPagesProgress = { host, loaded, total };
-          const barText = document.getElementById('pagesProgressText');
-          const barFill = document.getElementById('pagesProgressFill');
-          if (barText) barText.textContent = I18N[currentLang].loadingPages(loaded, total);
-          if (barFill && total > 0) barFill.style.width = Math.min(100, Math.round((loaded / total) * 100)) + '%';
-        }
-      });
-      if (selectedDomain === host) {
-        loadingPagesProgress = null;
-        draftPages = pages.map(p => ({ key: p.key, path: p.path || '/', views: Number(p.page_pv || 0) }));
-        if (shouldRender) renderAnalyticsView();
-      }
+    function getVisibleSites() {
+      return (overviewData?.sites || []).filter(s => !s.is_hidden);
     }
 
     function getLast30DaysKeys() {
@@ -806,18 +685,20 @@
       return keys;
     }
 
-    function renderTrendCard(dailyMap, titleText) {
+    function renderTrendCard(dailyList, titleText) {
       const dict = I18N[currentLang];
       const days = getLast30DaysKeys();
-      const counts = days.map(day => Number(dailyMap?.[day] || 0));
-      const total30 = counts.reduce((a, b) => a + b, 0);
-      const maxVal = Math.max(1, ...counts);
+      const map = new Map((dailyList || []).map(d => [d.date, { pv: Number(d.pv || 0), uv: Number(d.uv || 0) }]));
+      const series = days.map(day => map.get(day) || { pv: 0, uv: 0 });
+      const totalPv30 = series.reduce((a, b) => a + b.pv, 0);
+      const totalUv30 = series.reduce((a, b) => a + b.uv, 0);
+      const maxPv = Math.max(1, ...series.map(x => x.pv));
 
-      if (total30 === 0) {
+      if (totalPv30 === 0) {
         return `<div class="card" style="padding:16px 20px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span style="font-size:0.9rem;font-weight:600;">${escapeHtml(titleText)}</span>
-            <span style="font-size:0.8rem;color:var(--muted);">${dict.trendTotal30(0)}</span>
+            <span style="font-size:0.8rem;color:var(--muted);">${dict.trendTotal30(0, 0)}</span>
           </div>
           <div style="font-size:0.82rem;color:var(--muted);">${dict.trendEmpty}</div>
         </div>`;
@@ -826,18 +707,20 @@
       const w = 600, h = 92, barGap = 4;
       const barW = (w - barGap * (days.length - 1)) / days.length;
       const bars = days.map((day, idx) => {
-        const val = counts[idx];
-        const barH = val > 0 ? Math.max(4, Math.round((val / maxVal) * (h - 10))) : 2;
+        const { pv, uv } = series[idx];
+        const barH = pv > 0 ? Math.max(4, Math.round((pv / maxPv) * (h - 10))) : 2;
+        const uvH = uv > 0 ? Math.max(2, Math.min(barH, Math.round((uv / maxPv) * (h - 10)))) : 0;
         const x = (idx * (barW + barGap)).toFixed(1);
         const y = h - barH;
-        const fill = val > 0 ? '#2563eb' : 'rgba(37,99,235,0.12)';
-        return `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${barH}" rx="2.5" fill="${fill}"><title>${day}: ${val}</title></rect>`;
+        const fill = pv > 0 ? '#2563eb' : 'rgba(37,99,235,0.12)';
+        const uvRect = uvH > 0 ? `<rect x="${x}" y="${h - uvH}" width="${barW.toFixed(1)}" height="${uvH}" rx="2" fill="#0ea5e9" opacity="0.85"></rect>` : '';
+        return `<g><rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${barH}" rx="2.5" fill="${fill}"></rect>${uvRect}<title>${day}: PV ${pv}, New UV ${uv}</title></g>`;
       }).join('');
 
       return `<div class="card" style="padding:18px 20px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
           <span style="font-size:0.92rem;font-weight:600;">${escapeHtml(titleText)}</span>
-          <span style="font-size:0.82rem;font-weight:600;color:var(--eo-blue);">${dict.trendTotal30(total30)}</span>
+          <span style="font-size:0.82rem;font-weight:600;color:var(--eo-blue);">${dict.trendTotal30(totalPv30, totalUv30)}</span>
         </div>
         <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:92px;display:block;overflow:visible;">${bars}</svg>
         <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--muted);margin-top:6px;">
@@ -849,56 +732,32 @@
     }
 
     function renderOverview() {
-      if (!statusData) return;
+      if (!overviewData) return;
       const dict = I18N[currentLang];
-      const allGrouped = getDomainsGrouped(true);
-      const visible = allGrouped.filter(d => !hiddenDomains.has(d.name));
-      const hiddenCount = allGrouped.length - visible.length;
+      const t = overviewData.totals || {};
+      const visibleCount = Number(t.visibleSites || 0);
+      const hiddenCount = Number(t.hiddenSites || 0);
+      const todayPv = Number(t.todayPv || 0);
+      const todayUv = Number(t.todayUv || 0);
 
-      let totalPv = 0;
-      let totalUv = 0;
-      let totalPages = 0;
-      const pagesByHost = statusData.summary?.pagesByHost;
-      const mergedDaily = {};
+      document.getElementById('ovSitePv').textContent = Number(t.totalSitePv || 0).toLocaleString();
+      document.getElementById('ovSiteUv').textContent = Number(t.totalSiteUv || 0).toLocaleString();
+      document.getElementById('ovDomains').textContent = visibleCount;
+      document.getElementById('ovPages').textContent = Number(t.totalPages || 0).toLocaleString();
+      document.getElementById('ovSub1').textContent = todayPv > 0 ? `${dict.across(visibleCount)} · ${dict.todayPvLabel(todayPv)}` : dict.across(visibleCount);
+      document.getElementById('ovSub2').textContent = todayUv > 0 ? `${dict.across(visibleCount)} · ${dict.todayUvLabel(todayUv)}` : dict.across(visibleCount);
+      document.getElementById('ovSub3').textContent = dict.activeDomains(visibleCount);
+      document.getElementById('ovSub4').textContent = dict.across(visibleCount);
 
-      for (const d of visible) {
-        totalPv += d.sitePv;
-        totalUv += d.siteUv;
-        if (pagesByHost) {
-          totalPages += Number(pagesByHost[d.name.replace(/:/g, '_')] || 0);
-        }
-        if (d.daily) {
-          for (const [day, val] of Object.entries(d.daily)) {
-            mergedDaily[day] = (mergedDaily[day] || 0) + Number(val || 0);
-          }
-        }
-      }
-      if (!pagesByHost) {
-        totalPages = statusData.summary?.totalPages || 0;
-      }
-
-      const todayKey = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
-      const todayPv = Number(mergedDaily[todayKey] || 0);
-
-      document.getElementById('ovSitePv').textContent = totalPv.toLocaleString();
-      document.getElementById('ovSiteUv').textContent = totalUv.toLocaleString();
-      document.getElementById('ovDomains').textContent = visible.length;
-      document.getElementById('ovPages').textContent = totalPages;
-      document.getElementById('ovSub1').textContent = todayPv > 0 ? `${dict.across(visible.length)} · ${dict.todayLabel(todayPv)}` : dict.across(visible.length);
-      document.getElementById('ovSub2').textContent = dict.across(visible.length);
-      document.getElementById('ovSub3').textContent = dict.activeDomains(visible.length);
-      document.getElementById('ovSub4').textContent = dict.across(visible.length);
-      const isDbOk = statusData.dbConnected ?? statusData.blobConnected;
-      const storeLabel = statusData.dbName || statusData.blobStoreName || 'postgresql';
-      document.getElementById('sidebarStoreInfo').textContent = (isDbOk ? 'PG: ' : 'Disconnected: ') + storeLabel;
+      document.getElementById('sidebarStoreInfo').textContent =
+        (overviewData.dbConnected ? 'PG: ' : 'Disconnected: ') + (overviewData.dbName || 'postgresql');
       document.getElementById('overviewEnvMeta').textContent =
-        dict.envMeta(statusData) + (hiddenCount > 0 ? ` | ${dict.hiddenNote(hiddenCount)}` : '');
+        dict.envMeta(overviewData) + (hiddenCount > 0 ? ` | ${dict.hiddenNote(hiddenCount)}` : '');
 
       const trendBox = document.getElementById('overviewTrendBox');
-      if (trendBox) trendBox.innerHTML = renderTrendCard(mergedDaily, dict.trendTitle);
+      if (trendBox) trendBox.innerHTML = renderTrendCard(overviewData.daily || [], dict.trendTitle);
 
-      const topSite = visible[0];
-      const topPages = topSite ? (domainPagesCache.get(topSite.name) || []).slice(0, 5) : [];
+      const topPages = overviewData.topPages || [];
       const topEl = document.getElementById('topPagesList');
       topEl.innerHTML = topPages.length
         ? topPages.map(p => `
@@ -912,75 +771,139 @@
         : `<div class="empty-box">${dict.noPages}</div>`;
     }
 
+    window.togglePinDomain = async function (host, nextVal) {
+      await api('/api/admin/stats', {
+        method: 'PATCH',
+        body: JSON.stringify({ host, is_pinned: nextVal }),
+      });
+      await loadOverview();
+    };
+
+    window.toggleHideDomain = async function (host, nextVal) {
+      await api('/api/admin/stats', {
+        method: 'PATCH',
+        body: JSON.stringify({ host, is_hidden: nextVal }),
+      });
+      if (nextVal && selectedDomain === host) {
+        selectedDomain = null;
+        siteAnalytics = null;
+      }
+      await loadOverview();
+    };
+
+    window.toggleShowHiddenDomains = function () {
+      showHiddenDomains = !showHiddenDomains;
+      renderDomainsView();
+    };
+
     function renderDomainsView() {
       const dict = I18N[currentLang];
-      const allGrouped = getDomainsGrouped(true);
-      const hiddenCount = allGrouped.filter(d => hiddenDomains.has(d.name)).length;
+      const allSites = overviewData?.sites || [];
+      const hiddenCount = allSites.filter(s => s.is_hidden).length;
       const toggleBtn = document.getElementById('toggleHiddenViewBtn');
       const toggleLbl = document.getElementById('toggleHiddenViewLabel');
       if (toggleLbl) toggleLbl.textContent = showHiddenDomains ? dict.hideHiddenBtn : dict.showHiddenBtn(hiddenCount);
       if (toggleBtn) toggleBtn.classList.toggle('hide-active', showHiddenDomains);
 
       const domains = showHiddenDomains
-        ? allGrouped.filter(d => hiddenDomains.has(d.name))
-        : allGrouped.filter(d => !hiddenDomains.has(d.name));
+        ? allSites.filter(s => s.is_hidden)
+        : allSites.filter(s => !s.is_hidden);
 
       const box = document.getElementById('domainsList');
       if (!domains.length) {
         box.innerHTML = `<div class="empty-box">${showHiddenDomains ? dict.noHiddenDomains : dict.noDomains}</div>`;
         return;
       }
+
       box.innerHTML = domains.map(d => {
-        const isFav = favDomains.has(d.name);
-        const isHidden = hiddenDomains.has(d.name);
+        const isFav = Boolean(d.is_pinned);
+        const isHidden = Boolean(d.is_hidden);
+        const todayMeta = Number(d.today_pv || 0) > 0
+          ? `<span class="mini-badge">${dict.todayPvLabel(Number(d.today_pv))}</span>`
+          : '';
         return `
         <div class="domain-card">
           <div class="domain-card-top">
             <div class="domain-name-wrap">
               <span class="status-dot"></span>
-              <strong>${escapeHtml(d.name)}</strong>
+              <strong>${escapeHtml(d.host)}</strong>
+              <span class="mini-badge">${dict.pagesCountBadge(Number(d.page_count || 0))}</span>
+              ${todayMeta}
               ${isFav ? `<span class="mini-badge fav">${dict.pinnedBadge}</span>` : ''}
               ${isHidden ? `<span class="mini-badge">${dict.hiddenBadge}</span>` : ''}
             </div>
             <div class="row" style="gap:4px;">
-              <button class="btn danger-ghost sm" onclick="deleteDomain('${escapeHtml(d.name)}')" type="button">
+              <button class="btn danger-ghost sm" onclick="deleteDomain('${escapeHtml(d.host)}')" type="button">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 <span>${dict.deleteDomainBtn}</span>
               </button>
-              <button class="btn ghost sm icon-only ${isHidden ? 'hide-active' : ''}" onclick="toggleHideDomain('${escapeHtml(d.name)}')" type="button" title="${isHidden ? dict.unhideTitle : dict.hideTitle}">
+              <button class="btn ghost sm icon-only ${isHidden ? 'hide-active' : ''}" onclick="toggleHideDomain('${escapeHtml(d.host)}', ${!isHidden})" type="button" title="${isHidden ? dict.unhideTitle : dict.hideTitle}">
                 ${isHidden
                   ? '<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'
                   : '<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
                 }
               </button>
-              <button class="btn ghost sm icon-only ${isFav ? 'fav-active' : ''}" onclick="toggleFavDomain('${escapeHtml(d.name)}')" type="button" title="${isFav ? dict.unfavTitle : dict.favTitle}">
+              <button class="btn ghost sm icon-only ${isFav ? 'fav-active' : ''}" onclick="togglePinDomain('${escapeHtml(d.host)}', ${!isFav})" type="button" title="${isFav ? dict.unfavTitle : dict.favTitle}">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               </button>
             </div>
           </div>
-          <div class="domain-card-body" onclick="switchView('analytics', '${escapeHtml(d.name)}')">
+          <div class="domain-card-body" onclick="switchView('analytics', '${escapeHtml(d.host)}')">
             <div class="domain-metrics">
               <div class="domain-metric-nums">
-                <div><div class="num">${d.sitePv.toLocaleString()}</div><div class="lbl">${dict.cardPv}</div></div>
-                <div><div class="num">${d.siteUv.toLocaleString()}</div><div class="lbl">${dict.cardUv}</div></div>
+                <div><div class="num">${Number(d.site_pv || 0).toLocaleString()}</div><div class="lbl">${dict.cardPv}</div></div>
+                <div><div class="num">${Number(d.site_uv || 0).toLocaleString()}</div><div class="lbl">${dict.cardUv}</div></div>
               </div>
               <button class="btn ghost sm" type="button">
                 <span>${dict.viewAnalyticsBtn}</span>
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </button>
             </div>
-            ${d.pages.length ? `
-              <div class="domain-top-pages">
-                ${d.pages.slice(0, 3).map(p => `<div class="domain-top-row"><span>${escapeHtml(safeDecode(p.path))}</span><span>${p.views.toLocaleString()}</span></div>`).join('')}
-              </div>` : ''}
           </div>
         </div>`;
       }).join('');
     }
 
+    async function fetchSiteAnalytics(tableOnly = false) {
+      if (!selectedDomain) return;
+      const reqId = ++analyticsReqSeq;
+      const qs = new URLSearchParams({
+        host: selectedDomain,
+        search: searchQuery,
+        sort: sortField,
+        dir: sortDir,
+        page: String(pageNumber),
+        limit: String(pageSize),
+        pruneThreshold: String(pruneThreshold),
+      });
+      const res = await api('/api/admin/stats?' + qs.toString());
+      if (reqId !== analyticsReqSeq) return;
+      siteAnalytics = res.data;
+      if (!tableOnly) {
+        draftSitePv = Number(siteAnalytics.site?.site_pv || 0);
+        draftSiteUv = Number(siteAnalytics.site?.site_uv || 0);
+        renderAnalyticsView();
+      } else {
+        const wrap = document.getElementById('tableWrap');
+        if (wrap) wrap.innerHTML = buildTableHtml();
+        const pruneSpan = document.getElementById('pruneBtnText');
+        if (pruneSpan) pruneSpan.textContent = I18N[currentLang].pruneBtn(Number(siteAnalytics.pruneCount || 0));
+      }
+    }
+
+    window.selectDomain = async function (host) {
+      selectedDomain = host;
+      dirtyEdits.clear();
+      searchQuery = '';
+      sortField = 'page_pv';
+      sortDir = 'desc';
+      pageNumber = 1;
+      await fetchSiteAnalytics(false);
+    };
+
     function renderAnalyticsView() {
       const dict = I18N[currentLang];
-      const domains = getDomainsGrouped();
+      const domains = getVisibleSites();
       const pillsEl = document.getElementById('domainPills');
 
       if (!domains.length) {
@@ -989,46 +912,32 @@
         return;
       }
 
-      if (!selectedDomain || !domains.some(d => d.name === selectedDomain)) {
-        selectDomain(domains[0].name, true);
+      if (!selectedDomain || !domains.some(d => d.host === selectedDomain)) {
+        selectDomain(domains[0].host);
         return;
       }
 
       pillsEl.innerHTML = domains.map(d => `
-        <button class="domain-pill ${d.name === selectedDomain ? 'active' : ''}" onclick="selectDomain('${escapeHtml(d.name)}')" type="button">${escapeHtml(d.name)}</button>
+        <button class="domain-pill ${d.host === selectedDomain ? 'active' : ''}" onclick="selectDomain('${escapeHtml(d.host)}')" type="button">${escapeHtml(d.host)}</button>
       `).join('');
 
-      const filtered = draftPages.filter(p => {
-        if (!searchQuery) return true;
-        const q = searchQuery.toLowerCase();
-        return safeDecode(p.path).toLowerCase().includes(q) || p.path.toLowerCase().includes(q);
-      });
+      if (!siteAnalytics || siteAnalytics.site?.host !== selectedDomain) {
+        fetchSiteAnalytics(false);
+        return;
+      }
 
-      filtered.sort((a, b) => {
-        if (sortField === 'path') {
-          return sortDir === 'asc' ? a.path.localeCompare(b.path) : b.path.localeCompare(a.path);
-        }
-        return sortDir === 'asc' ? a.views - b.views : b.views - a.views;
-      });
-
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-      if (pageIndex >= totalPages) pageIndex = totalPages - 1;
-      const slice = filtered.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-
-      const curDomainObj = domains.find(d => d.name === selectedDomain);
-      const isLoadingPages = Boolean(loadingPagesProgress && loadingPagesProgress.host === selectedDomain);
-      const lowViewCount = isLoadingPages ? 0 : getPruneTargets(pruneThreshold).length;
+      const pruneCount = Number(siteAnalytics.pruneCount || 0);
       document.getElementById('analyticsBody').innerHTML = `
         <div class="page-header" style="margin-bottom:18px;">
           <h2 style="font-size:1.3rem;font-weight:700;">${escapeHtml(selectedDomain)}</h2>
           <div class="row" style="gap:10px;align-items:center;">
             <div class="prune-bar">
               <span class="prune-label">${dict.prunePrefix}</span>
-              <input id="pruneThresholdInput" class="prune-input" type="number" min="1" value="${pruneThreshold}" oninput="onPruneThresholdInput(this.value)" ${isLoadingPages ? 'disabled' : ''} />
+              <input id="pruneThresholdInput" class="prune-input" type="number" min="1" value="${pruneThreshold}" oninput="onPruneThresholdInput(this.value)" />
               <span class="prune-label">${dict.pruneSuffix}</span>
-              <button class="btn danger-soft sm" id="pruneLowViewsBtn" onclick="pruneLowViewPages()" type="button" ${isLoadingPages ? 'disabled' : ''}>
+              <button class="btn danger-soft sm" id="pruneLowViewsBtn" onclick="pruneLowViewPages()" type="button">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                <span id="pruneBtnText">${dict.pruneBtn(lowViewCount)}</span>
+                <span id="pruneBtnText">${dict.pruneBtn(pruneCount)}</span>
               </button>
             </div>
             <button class="btn" id="saveAllBtn" onclick="saveDomainChanges()" type="button">${dict.saveChangesBtn}</button>
@@ -1049,13 +958,13 @@
             <input type="number" min="0" value="${draftSiteUv}" style="width:100%;" oninput="draftSiteUv=Math.max(0,parseInt(this.value||0,10));document.getElementById('liveUvDisplay').textContent=draftSiteUv.toLocaleString()" />
           </div>
         </div>
-        ${renderTrendCard(curDomainObj?.daily || {}, dict.trendTitle)}
+        ${renderTrendCard(siteAnalytics.daily || [], dict.trendTitle)}
 
-        <div class="section-label">${dict.pageAnalyticsLabel} <span style="font-weight:400;text-transform:none;">${dict.pagesSuffix(draftPages.length)}</span></div>
+        <div class="section-label">${dict.pageAnalyticsLabel} <span style="font-weight:400;text-transform:none;">${dict.pagesSuffix(Number(siteAnalytics.totalPages || 0))}</span></div>
         <div class="table-toolbar">
           <div class="search-box">
             <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="text" value="${escapeHtml(searchQuery)}" placeholder="${dict.searchPh}" oninput="searchQuery=this.value;pageIndex=0;renderTableOnly()" />
+            <input type="text" value="${escapeHtml(searchQuery)}" placeholder="${dict.searchPh}" oninput="onSearchInput(this.value)" />
           </div>
           <form class="row" onsubmit="addNewPage(event)">
             <input id="newPagePathInput" type="text" placeholder="${dict.addPagePh}" style="width:190px;height:36px;" required />
@@ -1064,30 +973,24 @@
           </form>
         </div>
 
-        <div id="tableWrap">${
-          loadingPagesProgress && loadingPagesProgress.host === selectedDomain
-            ? `<div class="card" style="text-align:center;padding:32px 24px;">
-                <div id="pagesProgressText" style="font-size:0.9rem;font-weight:600;color:var(--text);margin-bottom:14px;">${dict.loadingPages(loadingPagesProgress.loaded, loadingPagesProgress.total)}</div>
-                <div style="width:100%;max-width:380px;height:8px;margin:0 auto;border-radius:999px;background:var(--eo-soft);overflow:hidden;">
-                  <div id="pagesProgressFill" style="height:100%;width:${loadingPagesProgress.total > 0 ? Math.min(100, Math.round((loadingPagesProgress.loaded / loadingPagesProgress.total) * 100)) : 12}%;background:linear-gradient(135deg,var(--eo-blue),#0ea5e9);border-radius:999px;transition:width 0.25s ease;"></div>
-                </div>
-              </div>`
-            : buildTableHtml(slice, filtered.length, totalPages)
-        }</div>
+        <div id="tableWrap">${buildTableHtml()}</div>
       `;
     }
 
-    let currentPageSlice = [];
-
-    function buildTableHtml(slice, totalCount, totalPages) {
-      currentPageSlice = slice;
+    function buildTableHtml() {
       const dict = I18N[currentLang];
-      const rowsHtml = slice.length
-        ? slice.map((p, idx) => `
+      const items = siteAnalytics?.items || [];
+      const totalCount = Number(siteAnalytics?.total || 0);
+      const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+      const rowsHtml = items.length
+        ? items.map((p, idx) => {
+            const edited = dirtyEdits.get(p.path_hash);
+            const curViews = edited ? edited.page_pv : Number(p.page_pv || 0);
+            return `
             <tr>
               <td><div style="max-width:440px;word-break:break-all;">${escapeHtml(safeDecode(p.path))}</div></td>
               <td class="text-right">
-                <input class="views-input" type="number" min="0" value="${p.views}" onchange="updateDraftPageByIdx(${idx}, this.value)" />
+                <input class="views-input" type="number" min="0" value="${curViews}" onchange="updateDraftPageByIdx(${idx}, this.value)" />
               </td>
               <td class="text-right">
                 <div class="menu-wrap">
@@ -1110,7 +1013,8 @@
                   </div>
                 </div>
               </td>
-            </tr>`).join('')
+            </tr>`;
+          }).join('')
         : `<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:28px;">${dict.noPages}</td></tr>`;
 
       return `
@@ -1119,7 +1023,7 @@
             <thead>
               <tr>
                 <th><button class="th-sort" type="button" onclick="toggleSort('path')">${dict.thPath} <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button></th>
-                <th class="text-right"><button class="th-sort" style="margin-left:auto;" type="button" onclick="toggleSort('views')">${dict.thViews} <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button></th>
+                <th class="text-right"><button class="th-sort" style="margin-left:auto;" type="button" onclick="toggleSort('page_pv')">${dict.thViews} <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button></th>
                 <th style="width:60px;"></th>
               </tr>
             </thead>
@@ -1128,19 +1032,19 @@
         </div>
         <div class="pagination">
           <div class="row">
-            <select style="height:30px;padding:2px 8px;font-size:0.8rem;" onchange="pageSize=Number(this.value);pageIndex=0;renderTableOnly()">
-              ${[5, 10, 20, 50, 100].map(n => `<option value="${n}" ${n === pageSize ? 'selected' : ''}>${n}</option>`).join('')}
+            <select style="height:30px;padding:2px 8px;font-size:0.8rem;" onchange="changePageSize(this.value)">
+              ${[10, 20, 50, 100].map(n => `<option value="${n}" ${n === pageSize ? 'selected' : ''}>${n}</option>`).join('')}
             </select>
             <span>${dict.rowsPerPage}</span>
           </div>
-          <span>${dict.showingOf(slice.length, totalCount)}</span>
+          <span>${dict.showingOf(items.length, totalCount)}</span>
           <div class="row">
-            <button class="btn secondary sm" type="button" ${pageIndex <= 0 ? 'disabled' : ''} onclick="pageIndex--;renderTableOnly()">
+            <button class="btn secondary sm" type="button" ${pageNumber <= 1 ? 'disabled' : ''} onclick="goPage(${pageNumber - 1})">
               <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
               <span>${dict.prevBtn}</span>
             </button>
-            <span>${dict.pageOf(pageIndex + 1, totalPages)}</span>
-            <button class="btn secondary sm" type="button" ${pageIndex >= totalPages - 1 ? 'disabled' : ''} onclick="pageIndex++;renderTableOnly()">
+            <span>${dict.pageOf(pageNumber, totalPages)}</span>
+            <button class="btn secondary sm" type="button" ${pageNumber >= totalPages ? 'disabled' : ''} onclick="goPage(${pageNumber + 1})">
               <span>${dict.nextBtn}</span>
               <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
             </button>
@@ -1148,62 +1052,80 @@
         </div>`;
     }
 
-    window.renderTableOnly = function () {
-      const filtered = draftPages.filter(p => !searchQuery || safeDecode(p.path).toLowerCase().includes(searchQuery.toLowerCase()));
-      filtered.sort((a, b) => sortField === 'path'
-        ? (sortDir === 'asc' ? a.path.localeCompare(b.path) : b.path.localeCompare(a.path))
-        : (sortDir === 'asc' ? a.views - b.views : b.views - a.views));
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-      if (pageIndex >= totalPages) pageIndex = totalPages - 1;
-      const slice = filtered.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-      const wrap = document.getElementById('tableWrap');
-      if (wrap) wrap.innerHTML = buildTableHtml(slice, filtered.length, totalPages);
-    };
-
-    window.toggleSort = function (field) {
-      if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-      else { sortField = field; sortDir = field === 'views' ? 'desc' : 'asc'; }
-      renderTableOnly();
-    };
-
-    function getPruneTargets(threshold = pruneThreshold) {
-      if (loadingPagesProgress && loadingPagesProgress.host === selectedDomain) return [];
-      const t = Math.max(1, parseInt(threshold, 10) || 1);
-      return draftPages.filter(p => Number(p.views || 0) < t && p.key);
-    }
-
-    window.updatePruneBtnCount = function () {
-      const span = document.getElementById('pruneBtnText');
-      if (span) span.textContent = I18N[currentLang].pruneBtn(getPruneTargets(pruneThreshold).length);
+    window.onSearchInput = function (val) {
+      searchQuery = val;
+      pageNumber = 1;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => fetchSiteAnalytics(true), 250);
     };
 
     window.onPruneThresholdInput = function (val) {
       pruneThreshold = Math.max(1, parseInt(val || 1, 10) || 1);
-      updatePruneBtnCount();
+      clearTimeout(pruneTimer);
+      pruneTimer = setTimeout(() => fetchSiteAnalytics(true), 220);
+    };
+
+    window.toggleSort = function (field) {
+      if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      else { sortField = field; sortDir = field === 'page_pv' ? 'desc' : 'asc'; }
+      pageNumber = 1;
+      fetchSiteAnalytics(true);
+    };
+
+    window.changePageSize = function (val) {
+      pageSize = Math.max(1, parseInt(val || 20, 10) || 20);
+      pageNumber = 1;
+      fetchSiteAnalytics(true);
+    };
+
+    window.goPage = function (p) {
+      pageNumber = Math.max(1, p);
+      fetchSiteAnalytics(true);
     };
 
     window.updateDraftPageByIdx = function (idx, val) {
-      const item = currentPageSlice[idx];
-      if (item) {
-        item.views = Math.max(0, parseInt(val || 0, 10));
-        dirtyPagePaths.add(item.path);
-        updatePruneBtnCount();
-      }
+      const item = siteAnalytics?.items?.[idx];
+      if (!item) return;
+      const pv = Math.max(0, parseInt(val || 0, 10));
+      item.page_pv = pv;
+      dirtyEdits.set(item.path_hash, { path_hash: item.path_hash, path: item.path, page_pv: pv });
     };
 
     window.openPageByIdx = function (idx) {
-      const item = currentPageSlice[idx];
+      const item = siteAnalytics?.items?.[idx];
       if (item && selectedDomain) window.open('https://' + selectedDomain + item.path, '_blank');
     };
 
-    window.saveSingleRowByIdx = function (idx) {
-      const item = currentPageSlice[idx];
-      if (item) window.saveSingleRow(item.path);
+    window.saveSingleRowByIdx = async function (idx) {
+      const item = siteAnalytics?.items?.[idx];
+      if (!item || !selectedDomain) return;
+      const edited = dirtyEdits.get(item.path_hash);
+      const pv = edited ? edited.page_pv : Number(item.page_pv || 0);
+      await api('/api/admin/stats', {
+        method: 'PUT',
+        body: JSON.stringify({
+          host: selectedDomain,
+          pages: [{ path_hash: item.path_hash, path: item.path, page_pv: pv }],
+        }),
+      });
+      dirtyEdits.delete(item.path_hash);
+      await loadOverview();
+      await fetchSiteAnalytics(false);
+      const m = document.getElementById('analyticsSaveMsg');
+      if (m) m.textContent = I18N[currentLang].savedMsg;
     };
 
-    window.deletePageByIdx = function (idx) {
-      const item = currentPageSlice[idx];
-      if (item) window.deletePage(item.key || '', item.path);
+    window.deletePageByIdx = async function (idx) {
+      const item = siteAnalytics?.items?.[idx];
+      if (!item || !selectedDomain) return;
+      if (!confirm(I18N[currentLang].confirmDelPage(item.path))) return;
+      await api('/api/admin/stats', {
+        method: 'DELETE',
+        body: JSON.stringify({ action: 'page', host: selectedDomain, path_hash: item.path_hash }),
+      });
+      dirtyEdits.delete(item.path_hash);
+      await loadOverview();
+      await fetchSiteAnalytics(false);
     };
 
     window.toggleRowMenu = function (e, idx) {
@@ -1224,32 +1146,19 @@
       btn.disabled = true;
       btn.textContent = dict.savingBtn;
       try {
-        const dirtyPages = draftPages
-          .filter(p => dirtyPagePaths.has(p.path))
-          .map(p => ({ key: p.key, path: p.path, page_pv: p.views }));
-        const CHUNK = 100;
+        const editedPages = Array.from(dirtyEdits.values());
         await api('/api/admin/stats', {
           method: 'PUT',
           body: JSON.stringify({
-            domain: selectedDomain,
+            host: selectedDomain,
             site_pv: draftSitePv,
             site_uv: draftSiteUv,
-            pageViews: dirtyPages.slice(0, CHUNK),
+            pages: editedPages,
           }),
         });
-        for (let i = CHUNK; i < dirtyPages.length; i += CHUNK) {
-          await api('/api/admin/stats', {
-            method: 'PUT',
-            body: JSON.stringify({
-              domain: selectedDomain,
-              skipSiteUpdate: true,
-              pageViews: dirtyPages.slice(i, i + CHUNK),
-            }),
-          });
-        }
-        dirtyPagePaths.clear();
-        await loadAllData();
-        selectDomain(selectedDomain, true);
+        dirtyEdits.clear();
+        await loadOverview();
+        await fetchSiteAnalytics(false);
         const m = document.getElementById('analyticsSaveMsg');
         if (m) m.textContent = dict.savedMsg;
       } catch (err) {
@@ -1260,19 +1169,6 @@
       }
     };
 
-    window.saveSingleRow = async function (path) {
-      const item = draftPages.find(p => p.path === path);
-      if (!item || !selectedDomain) return;
-      await api('/api/admin/stats', {
-        method: 'PUT',
-        body: JSON.stringify({ kind: 'page', url: `https://${selectedDomain}${path}`, page_pv: item.views }),
-      });
-      await loadAllData();
-      selectDomain(selectedDomain, true);
-      const m = document.getElementById('analyticsSaveMsg');
-      if (m) m.textContent = I18N[currentLang].savedMsg;
-    };
-
     window.addNewPage = async function (e) {
       e.preventDefault();
       if (!selectedDomain) return;
@@ -1281,114 +1177,83 @@
       const views = Math.max(0, parseInt(document.getElementById('newPageViewsInput').value || 0, 10));
       await api('/api/admin/stats', {
         method: 'PUT',
-        body: JSON.stringify({ kind: 'page', url: `https://${selectedDomain}${path}`, page_pv: views }),
+        body: JSON.stringify({ host: selectedDomain, pages: [{ path, page_pv: views }] }),
       });
-      await loadAllData();
-      selectDomain(selectedDomain, true);
-    };
-
-    window.deletePage = async function (key, path) {
-      if (!confirm(I18N[currentLang].confirmDelPage(path))) return;
-      if (key) {
-        await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ key, host: selectedDomain }) });
-      }
-      await loadAllData();
-      selectDomain(selectedDomain, true);
+      await loadOverview();
+      await fetchSiteAnalytics(false);
     };
 
     window.pruneLowViewPages = async function () {
-      if (!selectedDomain || (loadingPagesProgress && loadingPagesProgress.host === selectedDomain)) return;
+      if (!selectedDomain || !siteAnalytics) return;
       const dict = I18N[currentLang];
       const threshold = Math.max(1, parseInt(pruneThreshold || 10, 10) || 1);
-      const targets = getPruneTargets(threshold);
+      const count = Number(siteAnalytics.pruneCount || 0);
       const msgEl = document.getElementById('analyticsSaveMsg');
-      if (!targets.length) {
+      if (count <= 0) {
         if (msgEl) msgEl.textContent = dict.pruneEmpty(threshold);
         return;
       }
 
-      const sampleLines = targets
-        .slice(0, 5)
-        .map(p => `${safeDecode(p.path)} (${p.views})`);
-      if (targets.length > 5) sampleLines.push(`... +${targets.length - 5}`);
-      if (!confirm(dict.confirmPrune(selectedDomain, threshold, targets.length, sampleLines.join('\n')))) return;
+      const samples = (siteAnalytics.pruneSamples || []).map(p => `${safeDecode(p.path)} (${p.page_pv})`);
+      if (count > samples.length) samples.push(`... +${count - samples.length}`);
+      if (!confirm(dict.confirmPrune(selectedDomain, threshold, count, samples.join('\n')))) return;
 
       const btn = document.getElementById('pruneLowViewsBtn');
-      const inp = document.getElementById('pruneThresholdInput');
-      const saveBtn = document.getElementById('saveAllBtn');
       const btnText = document.getElementById('pruneBtnText');
       if (btn) btn.disabled = true;
-      if (inp) inp.disabled = true;
-      if (saveBtn) saveBtn.disabled = true;
-
-      let deletedTotal = 0;
+      if (btnText) btnText.textContent = dict.pruningBtn;
       try {
-        const keys = targets.map(p => p.key);
-        const CHUNK = 100;
-        for (let i = 0; i < keys.length; i += CHUNK) {
-          const batch = keys.slice(i, i + CHUNK);
-          if (btnText) btnText.textContent = dict.pruningBtn(Math.min(i + batch.length, keys.length), keys.length);
-          const res = await api('/api/admin/stats', {
-            method: 'DELETE',
-            body: JSON.stringify({ keys: batch, host: selectedDomain }),
-          });
-          deletedTotal += Number(res.data?.deleted ?? batch.length);
-        }
-        targets.forEach(p => dirtyPagePaths.delete(p.path));
-        await loadAllData();
+        const res = await api('/api/admin/stats', {
+          method: 'DELETE',
+          body: JSON.stringify({ action: 'prune', host: selectedDomain, threshold }),
+        });
+        dirtyEdits.clear();
+        pageNumber = 1;
+        await loadOverview();
+        await fetchSiteAnalytics(false);
         const m = document.getElementById('analyticsSaveMsg');
-        if (m) m.textContent = dict.prunedMsg(deletedTotal, threshold);
+        if (m) m.textContent = dict.prunedMsg(Number(res.data?.deleted || 0), threshold);
       } catch (err) {
-        const m = document.getElementById('analyticsSaveMsg');
-        if (m) m.textContent = err.message;
+        if (msgEl) msgEl.textContent = err.message;
       } finally {
         const b = document.getElementById('pruneLowViewsBtn');
-        const iEl = document.getElementById('pruneThresholdInput');
-        const sEl = document.getElementById('saveAllBtn');
         if (b) b.disabled = false;
-        if (iEl) iEl.disabled = false;
-        if (sEl) sEl.disabled = false;
-        updatePruneBtnCount();
       }
     };
 
-    window.deleteDomain = async function (domain) {
-      if (!confirm(I18N[currentLang].confirmDelDomain(domain))) return;
-      let remaining = 1;
-      while (remaining > 0) {
-        const res = await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ domain }) });
-        remaining = Number(res.data?.remaining || 0);
+    window.deleteDomain = async function (host) {
+      if (!confirm(I18N[currentLang].confirmDelDomain(host))) return;
+      await api('/api/admin/stats', {
+        method: 'DELETE',
+        body: JSON.stringify({ action: 'domain', host }),
+      });
+      if (selectedDomain === host) {
+        selectedDomain = null;
+        siteAnalytics = null;
       }
-      if (selectedDomain === domain) selectedDomain = null;
-      await loadAllData();
+      await loadOverview();
       renderDomainsView();
     };
 
-    async function loadAllData() {
-      domainPagesCache.clear();
-      const [sData, sites] = await Promise.all([
-        fetchStatus(),
-        fetchStatsPaged({ type: 'site' }),
-      ]);
-      statusData = sData;
-      allItems = sites;
+    async function loadOverview() {
+      const res = await api('/api/admin/status');
+      overviewData = res.data;
       renderOverview();
-
-      const topSite = getDomainsGrouped()[0];
-      if (topSite) {
-        await loadDomainPages(topSite.name, true);
-        renderOverview();
-      }
       if (currentView === 'domains') renderDomainsView();
       if (currentView === 'analytics') {
-        if (selectedDomain) await selectDomain(selectedDomain, true);
-        else renderAnalyticsView();
+        if (selectedDomain && overviewData.sites.some(s => s.host === selectedDomain && !s.is_hidden)) {
+          await fetchSiteAnalytics(false);
+        } else {
+          selectedDomain = null;
+          siteAnalytics = null;
+          renderAnalyticsView();
+        }
       }
     }
 
     async function init() {
       try {
-        await loadAllData();
+        await loadOverview();
         document.getElementById('loginView').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
       } catch (err) {
@@ -1406,8 +1271,8 @@
     document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
     document.getElementById('langToggle').addEventListener('click', () => applyLang(currentLang === 'zh' ? 'en' : 'zh'));
     document.getElementById('langToggleLogin').addEventListener('click', () => applyLang(currentLang === 'zh' ? 'en' : 'zh'));
-    document.getElementById('refreshAllBtn').addEventListener('click', loadAllData);
-    document.getElementById('analyticsSyncBtn').addEventListener('click', loadAllData);
+    document.getElementById('refreshAllBtn').addEventListener('click', loadOverview);
+    document.getElementById('analyticsSyncBtn').addEventListener('click', () => { loadOverview(); });
     document.getElementById('logoutBtn').addEventListener('click', async () => {
       await api('/api/admin/logout', { method: 'POST' });
       init();
@@ -1427,43 +1292,35 @@
       e.preventDefault();
       const raw = document.getElementById('newDomainInput').value.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
       if (!raw) return;
-      await api('/api/admin/stats', { method: 'PUT', body: JSON.stringify({ kind: 'site', url: `https://${raw}/`, site_pv: 0, site_uv: 0 }) });
+      await api('/api/admin/stats', { method: 'PUT', body: JSON.stringify({ host: raw, site_pv: 0, site_uv: 0 }) });
       document.getElementById('newDomainInput').value = '';
-      await loadAllData();
+      await loadOverview();
       renderDomainsView();
     });
 
     document.getElementById('exportBtn').addEventListener('click', async () => {
-      const includeUv = document.getElementById('exportIncludeUv').checked;
+      const includeVisitors = document.getElementById('exportIncludeVisitors').checked;
       const msg = document.getElementById('backupMsg');
-      const allEntries = {};
-      let cursor = null;
+      const data = { sites: [], pages: [], daily: [], visitors: [] };
+      let cursor = 'sites:0';
       let exportedAt = new Date().toISOString();
-      do {
-        const qs = new URLSearchParams({
-          includeUv: String(includeUv),
-          paginate: 'cursor',
-          limit: '200',
-        });
-        if (cursor) qs.set('cursor', cursor);
+      while (cursor) {
+        const qs = new URLSearchParams({ includeVisitors: String(includeVisitors), cursor });
         const res = await api('/api/admin/backup?' + qs.toString());
-        for (const [k, v] of Object.entries(res.data.entries || {})) {
-          if (allEntries[k] && Array.isArray(allEntries[k].hashes) && Array.isArray(v?.hashes)) {
-            allEntries[k].hashes = Array.from(new Set([...allEntries[k].hashes, ...v.hashes]));
-          } else {
-            allEntries[k] = v;
-          }
+        const tbl = res.data.table;
+        if (tbl && Array.isArray(data[tbl]) && Array.isArray(res.data.rows)) {
+          data[tbl].push(...res.data.rows);
         }
         exportedAt = res.data.exportedAt || exportedAt;
-        msg.textContent = `${Object.keys(allEntries).length} ...`;
+        msg.textContent = `${data.sites.length} sites · ${data.pages.length} pages · ${data.daily.length} daily${includeVisitors ? ' · ' + data.visitors.length + ' visitors' : ''} ...`;
         cursor = res.data.nextCursor || null;
-      } while (cursor);
+      }
       msg.textContent = '';
-      const payload = { exportedAt, version: 2, count: Object.keys(allEntries).length, entries: allEntries };
+      const payload = { version: 3, storage: 'postgresql', exportedAt, data };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'eocount-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'eocount-pg-backup-' + new Date().toISOString().slice(0, 10) + '.json';
       a.click();
     });
 
@@ -1482,75 +1339,36 @@
 
         if (Array.isArray(parsed.items)) {
           const items = parsed.items;
-          const itemsChunk = 100;
-          for (let i = 0; i < items.length; i += itemsChunk) {
-            const chunk = items.slice(i, i + itemsChunk);
-            msg.textContent = `${Math.min(i + itemsChunk, items.length)} / ${items.length} ...`;
+          for (let i = 0; i < items.length; i += 200) {
+            const chunk = items.slice(i, i + 200);
+            msg.textContent = `${Math.min(i + 200, items.length)} / ${items.length} ...`;
             const res = await api('/api/admin/backup', { method: 'POST', body: JSON.stringify({ items: chunk, mode }) });
             totalImported += res.data.imported || 0;
             totalSkipped += res.data.skipped || 0;
           }
         } else {
-          const rawEntries = parsed.entries || parsed.data?.entries || {};
-          const keys = Object.keys(rawEntries);
-          const ENTRY_CHUNK = 100;
-          const UV_HASH_CHUNK = 1000;
-          const batches = [];
-          let cur = {};
-          let curEntries = 0;
-          let curHashes = 0;
-
-          const flushCur = () => {
-            if (curEntries > 0) {
-              batches.push({ entries: cur, doneKeys: curEntries });
-              cur = {};
-              curEntries = 0;
-              curHashes = 0;
+          const d = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+          const sendChunks = async (field, arr, chunkSize) => {
+            if (!Array.isArray(arr) || arr.length === 0) return;
+            for (let i = 0; i < arr.length; i += chunkSize) {
+              const chunk = arr.slice(i, i + chunkSize);
+              msg.textContent = `${field}: ${Math.min(i + chunkSize, arr.length)} / ${arr.length} ...`;
+              const res = await api('/api/admin/backup', {
+                method: 'POST',
+                body: JSON.stringify({ mode, [field]: chunk }),
+              });
+              totalImported += res.data.imported || 0;
+              totalSkipped += res.data.skipped || 0;
             }
           };
-
-          for (const k of keys) {
-            const val = rawEntries[k];
-            const isUv = typeof k === 'string' && k.includes('/uv/') && Array.isArray(val?.hashes);
-            if (isUv) {
-              const hashes = val.hashes;
-              if (hashes.length === 0) continue;
-              if (hashes.length > UV_HASH_CHUNK) {
-                flushCur();
-                for (let j = 0; j < hashes.length; j += UV_HASH_CHUNK) {
-                  batches.push({
-                    entries: { [k]: { ...val, hashes: hashes.slice(j, j + UV_HASH_CHUNK) } },
-                    doneKeys: j + UV_HASH_CHUNK >= hashes.length ? 1 : 0,
-                  });
-                }
-              } else {
-                if (curEntries >= ENTRY_CHUNK || curHashes + hashes.length > UV_HASH_CHUNK) {
-                  flushCur();
-                }
-                cur[k] = val;
-                curEntries++;
-                curHashes += hashes.length;
-              }
-            } else {
-              if (curEntries >= ENTRY_CHUNK) flushCur();
-              cur[k] = val;
-              curEntries++;
-            }
-          }
-          flushCur();
-
-          let processedKeys = 0;
-          for (const b of batches) {
-            processedKeys += b.doneKeys;
-            msg.textContent = `${processedKeys} / ${keys.length} ...`;
-            const res = await api('/api/admin/backup', { method: 'POST', body: JSON.stringify({ entries: b.entries, mode }) });
-            totalImported += res.data.imported || 0;
-            totalSkipped += res.data.skipped || 0;
-          }
+          await sendChunks('sites', d.sites, 300);
+          await sendChunks('pages', d.pages, 300);
+          await sendChunks('daily', d.daily, 800);
+          await sendChunks('visitors', d.visitors, 1500);
         }
 
         msg.textContent = I18N[currentLang].importDone(totalImported, totalSkipped);
-        await loadAllData();
+        await loadOverview();
       } catch (err) { msg.textContent = I18N[currentLang].importErr + err.message; }
     });
 

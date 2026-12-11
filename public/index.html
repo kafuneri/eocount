@@ -449,7 +449,11 @@ if (typeof window.eocountFetch === 'function') {
         btnTrigger: '点击刷新', btnGuide: '接入指南',
         hintIdle: '等待首次统计请求...', hintLoading: '正在请求统计接口...',
         hintDone: function (ms, d) { return '刷新完成，耗时 ' + ms + ' ms（本文=' + d.page_pv + ', 全站=' + d.site_pv + ', 访客=' + d.site_uv + '）'; },
-        hintFail: '请求失败或超时（已回退本地缓存）',
+        hintFail: function (err) {
+          if (err && err.status) return '请求失败（HTTP ' + err.status + ': ' + err.message + '）';
+          if (err && err.message) return '请求失败（' + err.message + '）';
+          return '请求失败或超时（已回退本地缓存）';
+        },
         usageTitle: '接入指南', usageSub: '选择适合你的接入方式，兼容 Vercount 与不蒜子原有标签',
         tabHtml: 'HTML 接入', tabBsz: '不蒜子兼容',
         step1Title: '引入统计脚本', step1Desc: '在网站 HTML 的 <head> 或 <body> 中加入以下脚本：',
@@ -478,7 +482,11 @@ if (typeof window.eocountFetch === 'function') {
         btnTrigger: 'Click to Refresh', btnGuide: 'Get Started',
         hintIdle: 'Waiting for initial counter request...', hintLoading: 'Requesting /api/v2/log ...',
         hintDone: function (ms, d) { return 'Done in ' + ms + ' ms (page_pv=' + d.page_pv + ', site_pv=' + d.site_pv + ', site_uv=' + d.site_uv + ')'; },
-        hintFail: 'Request failed or timed out (using cached value)',
+        hintFail: function (err) {
+          if (err && err.status) return 'Request failed (HTTP ' + err.status + ': ' + err.message + ')';
+          if (err && err.message) return 'Request failed (' + err.message + ')';
+          return 'Request failed or timed out (using cached value)';
+        },
         usageTitle: 'Usage', usageSub: 'Choose your integration method, compatible with Vercount & Busuanzi tags',
         tabHtml: 'HTML (Vercount)', tabBsz: 'Busuanzi Compatible',
         step1Title: 'Insert the script tag', step1Desc: 'Add this script tag into your HTML <head> or <body>:',
@@ -554,7 +562,8 @@ if (typeof window.eocountFetch === 'function') {
       if (typeof fn === 'function') {
         var data = await fn();
         var cost = Math.round(performance.now() - t0);
-        hint.textContent = data ? dict.hintDone(cost, data) : dict.hintFail;
+        var err = window.eocountLastError;
+        hint.textContent = (data && !err) ? dict.hintDone(cost, data) : dict.hintFail(err);
       }
     });
 

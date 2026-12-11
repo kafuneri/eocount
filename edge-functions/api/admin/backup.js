@@ -1,38 +1,23 @@
 import { requireAdmin } from '../../_shared/auth.js';
 import { corsPreflightResponse, jsonResponse } from '../../_shared/cors.js';
-import {
-  buildPageKey,
-  buildSiteKey,
-  buildUvKey,
-  getBucketHex,
-  getPathHash16,
-  isPageKey,
-  isSiteKey,
-  isUvKey,
-  normalizeUrl,
-} from '../../_shared/hash.js';
+import { getPathHash16, normalizeUrl } from '../../_shared/hash.js';
 import { callRpc, execQuery, getDb } from '../../_shared/pg-adapter.js';
 
-function parseStageCursor(raw) {
-  if (!raw || typeof raw !== 'string') {
-    return { stage: 's', offset: 0 };
-  }
-  const m = raw.match(/^([spu]):(\d+)$/);
-  if (m) {
-    return { stage: m[1], offset: Math.max(0, parseInt(m[2], 10) || 0) };
-  }
-  return { stage: 's', offset: 0 };
+const TABLES = ['sites', 'pages', 'daily', 'visitors'];
+
+function parseCursor(raw) {
+  if (!raw || typeof raw !== 'string') return { table: 'sites', offset: 0 };
+  const m = raw.match(/^(sites|pages|daily|visitors):(\d+)$/);
+  if (m) return { table: m[1], offset: Math.max(0, parseInt(m[2], 10) || 0) };
+  return { table: 'sites', offset: 0 };
 }
 
-function hostFromKeyPart(safeHost, incomingHost) {
-  if (incomingHost && typeof incomingHost === 'string' && incomingHost.trim()) {
-    return incomingHost.trim().toLowerCase();
-  }
-  const clean = String(safeHost || '').trim().toLowerCase();
-  if (/^(.+)_(\d+)$/.test(clean)) {
-    return clean.replace(/_(\d+)$/, ':$1');
-  }
-  return clean;
+function nextTableCursor(table, includeVisitors) {
+  const idx = TABLES.indexOf(table);
+  if (idx < 0 || idx >= TABLES.length - 1) return null;
+  const next = TABLES[idx + 1];
+  if (next === 'visitors' && !includeVisitors) return null;
+  return `${next}:0`;
 }
 
 export function onRequestOptions() {
@@ -48,92 +33,75 @@ export async function onRequestGet({ request, env }) {
   try {
     const db = getDb(env);
     const url = new URL(request.url);
-    const includeUv = url.searchParams.get('includeUv') === 'true';
-    const { stage, offset } = parseStageCursor(url.searchParams.get('cursor'));
+    const includeVisitors = url.searchParams.get('includeVisitors') === 'true';
+    const { table, offset } = parseCursor(url.searchParams.get('cursor'));
     const limit = Math.min(
-      200,
-      Math.max(1, parseInt(url.searchParams.get('limit') || '200', 10) || 200)
+      1000,
+      Math.max(1, parseInt(url.searchParams.get('limit') || (table === 'visitors' ? '1000' : '500'), 10) || 500)
     );
-    const uvLimit = 1000;
 
-    const entries = {};
-    let nextCursor = null;
-
-    if (stage === 's') {
-      const rows = await execQuery(
+    let rows = [];
+    if (table === 'sites') {
+      rows = await execQuery(
         () =>
           db
             .from('eocount_sites')
-            .select('host,site_pv,site_uv,daily,updated_at')
+            .select('host,site_pv,site_uv,is_pinned,is_hidden')
             .order('host', { ascending: true })
             .range(offset, offset + limit),
         1
       );
-      const hasMore = rows.length > limit;
-      for (const row of rows.slice(0, limit)) {
-        entries[buildSiteKey(row.host)] = {
-          host: row.host,
-          site_pv: Number(row.site_pv || 0),
-          site_uv: Number(row.site_uv || 0),
-          ...(row.daily && Object.keys(row.daily).length > 0 ? { daily: row.daily } : {}),
-          updatedAt: row.updated_at ? Date.parse(row.updated_at) : Date.now(),
-        };
-      }
-      nextCursor = hasMore ? `s:${offset + limit}` : 'p:0';
-    } else if (stage === 'p') {
-      const rows = await execQuery(
+    } else if (table === 'pages') {
+      rows = await execQuery(
         () =>
           db
             .from('eocount_pages')
-            .select('host,path_hash,path,page_pv,updated_at')
+            .select('host,path_hash,path,page_pv')
             .order('host', { ascending: true })
             .order('path_hash', { ascending: true })
             .range(offset, offset + limit),
         1
       );
-      const hasMore = rows.length > limit;
-      for (const row of rows.slice(0, limit)) {
-        entries[buildPageKey(row.host, row.path_hash)] = {
-          host: row.host,
-          path: row.path,
-          page_pv: Number(row.page_pv || 0),
-          updatedAt: row.updated_at ? Date.parse(row.updated_at) : Date.now(),
-        };
-      }
-      nextCursor = hasMore ? `p:${offset + limit}` : includeUv ? 'u:0' : null;
-    } else if (stage === 'u' && includeUv) {
-      const rows = await execQuery(
+    } else if (table === 'daily') {
+      rows = await execQuery(
+        () =>
+          db
+            .from('eocount_daily')
+            .select('host,stat_date,pv,uv')
+            .order('host', { ascending: true })
+            .order('stat_date', { ascending: true })
+            .range(offset, offset + limit),
+        1
+      );
+    } else if (table === 'visitors' && includeVisitors) {
+      rows = await execQuery(
         () =>
           db
             .from('eocount_visitors')
             .select('host,visitor_hash')
             .order('host', { ascending: true })
             .order('visitor_hash', { ascending: true })
-            .range(offset, offset + uvLimit),
+            .range(offset, offset + limit),
         1
       );
-      const hasMore = rows.length > uvLimit;
-      for (const row of rows.slice(0, uvLimit)) {
-        const bucket = getBucketHex(row.visitor_hash);
-        const uvKey = buildUvKey(row.host, bucket);
-        if (!entries[uvKey]) {
-          entries[uvKey] = { host: row.host, bucket, hashes: [] };
-        }
-        entries[uvKey].hashes.push(row.visitor_hash);
-      }
-      nextCursor = hasMore ? `u:${offset + uvLimit}` : null;
     }
+
+    const hasMore = rows.length > limit;
+    const slice = rows.slice(0, limit);
+    const nextCursor = hasMore
+      ? `${table}:${offset + limit}`
+      : nextTableCursor(table, includeVisitors);
 
     return jsonResponse({
       status: 'success',
       data: {
+        version: 3,
+        storage: 'postgresql',
         exportedAt: new Date().toISOString(),
-        version: 2,
-        total: null,
-        nextOffset: null,
+        table,
+        count: slice.length,
+        rows: slice,
         nextCursor,
-        count: Object.keys(entries).length,
-        entries,
       },
     });
   } catch (err) {
@@ -155,12 +123,22 @@ export async function onRequestPost({ request, env }) {
   }
 
   const mode = body?.mode === 'overwrite' ? 'overwrite' : 'max';
-  const rawEntries = body?.entries || body?.data?.entries;
-  const simpleList = Array.isArray(body?.items) ? body.items : null;
+  const payload = body?.data && typeof body.data === 'object' ? body.data : body;
+  const rawSites = Array.isArray(payload?.sites) ? payload.sites : [];
+  const rawPages = Array.isArray(payload?.pages) ? payload.pages : [];
+  const rawDaily = Array.isArray(payload?.daily) ? payload.daily : [];
+  const rawVisitors = Array.isArray(payload?.visitors) ? payload.visitors : [];
+  const simpleItems = Array.isArray(body?.items) ? body.items : [];
 
-  if (!rawEntries && !simpleList) {
+  if (
+    rawSites.length === 0 &&
+    rawPages.length === 0 &&
+    rawDaily.length === 0 &&
+    rawVisitors.length === 0 &&
+    simpleItems.length === 0
+  ) {
     return jsonResponse(
-      { status: 'error', message: 'Missing entries object or items array' },
+      { status: 'error', message: 'Missing sites/pages/daily/visitors or items array' },
       400
     );
   }
@@ -169,100 +147,108 @@ export async function onRequestPost({ request, env }) {
     const db = getDb(env);
     const siteMap = new Map();
     const pageMap = new Map();
-    const visitorList = [];
+    const dailyMap = new Map();
+    const visitors = [];
     let skipped = 0;
 
-    if (rawEntries && typeof rawEntries === 'object') {
-      for (const [key, incoming] of Object.entries(rawEntries)) {
-        if (!incoming || typeof incoming !== 'object') {
-          skipped++;
-          continue;
-        }
-        const parts = key.split('/');
-        const host = hostFromKeyPart(parts[1], incoming.host);
-        if (!host) {
-          skipped++;
-          continue;
-        }
-
-        if (isSiteKey(key)) {
-          siteMap.set(host, {
-            host,
-            site_pv: Math.max(0, Number(incoming.site_pv || 0)),
-            site_uv: Math.max(0, Number(incoming.site_uv || 0)),
-            daily:
-              incoming.daily && typeof incoming.daily === 'object' && !Array.isArray(incoming.daily)
-                ? incoming.daily
-                : {},
-          });
-        } else if (isPageKey(key)) {
-          const cleanPath =
-            typeof incoming.path === 'string' && incoming.path ? incoming.path : '/';
-          const pathHash =
-            parts[3]?.replace(/\.json$/i, '') || (await getPathHash16(cleanPath));
-          pageMap.set(`${host}|${pathHash}`, {
-            host,
-            path_hash: pathHash,
-            path: cleanPath,
-            page_pv: Math.max(0, Number(incoming.page_pv || 0)),
-          });
-        } else if (isUvKey(key)) {
-          const hashes = Array.isArray(incoming.hashes) ? incoming.hashes : [];
-          for (const h of hashes) {
-            if (typeof h === 'string' && h) {
-              visitorList.push({ host, visitor_hash: h });
-            }
-          }
-        }
+    for (const s of rawSites) {
+      const host = typeof s?.host === 'string' ? s.host.trim().toLowerCase() : '';
+      if (!host) {
+        skipped++;
+        continue;
       }
+      siteMap.set(host, {
+        host,
+        site_pv: Math.max(0, Number(s.site_pv || 0)),
+        site_uv: Math.max(0, Number(s.site_uv || 0)),
+        is_pinned: Boolean(s.is_pinned),
+        is_hidden: Boolean(s.is_hidden),
+      });
     }
 
-    if (simpleList) {
-      for (const item of simpleList) {
-        if (!item?.url) {
-          skipped++;
-          continue;
-        }
-        const norm = normalizeUrl(item.url);
-        if (!norm.valid) {
-          skipped++;
-          continue;
-        }
-        if (item.site_pv !== undefined || item.site_uv !== undefined) {
-          siteMap.set(norm.host, {
-            host: norm.host,
-            site_pv: Math.max(0, Number(item.site_pv || 0)),
-            site_uv: Math.max(0, Number(item.site_uv || 0)),
-            daily: {},
-          });
-        }
-        if (item.page_pv !== undefined) {
-          const pathHash16 = await getPathHash16(norm.path);
-          pageMap.set(`${norm.host}|${pathHash16}`, {
-            host: norm.host,
-            path_hash: pathHash16,
-            path: norm.path,
-            page_pv: Math.max(0, Number(item.page_pv || 0)),
-          });
-        }
+    for (const p of rawPages) {
+      const host = typeof p?.host === 'string' ? p.host.trim().toLowerCase() : '';
+      const path = typeof p?.path === 'string' && p.path ? p.path : '';
+      if (!host || !path) {
+        skipped++;
+        continue;
+      }
+      const pathHash =
+        typeof p.path_hash === 'string' && p.path_hash.trim()
+          ? p.path_hash.trim()
+          : await getPathHash16(path);
+      pageMap.set(`${host}|${pathHash}`, {
+        host,
+        path_hash: pathHash,
+        path,
+        page_pv: Math.max(0, Number(p.page_pv || 0)),
+      });
+    }
+
+    for (const d of rawDaily) {
+      const host = typeof d?.host === 'string' ? d.host.trim().toLowerCase() : '';
+      const statDate = typeof d?.stat_date === 'string' ? d.stat_date.trim() : '';
+      if (!host || !/^\d{4}-\d{2}-\d{2}$/.test(statDate)) {
+        skipped++;
+        continue;
+      }
+      dailyMap.set(`${host}|${statDate}`, {
+        host,
+        stat_date: statDate,
+        pv: Math.max(0, Number(d.pv || 0)),
+        uv: Math.max(0, Number(d.uv || 0)),
+      });
+    }
+
+    for (const v of rawVisitors) {
+      const host = typeof v?.host === 'string' ? v.host.trim().toLowerCase() : '';
+      const visitorHash = typeof v?.visitor_hash === 'string' ? v.visitor_hash.trim() : '';
+      if (!host || !visitorHash) {
+        skipped++;
+        continue;
+      }
+      visitors.push({ host, visitor_hash: visitorHash });
+    }
+
+    for (const item of simpleItems) {
+      if (!item?.url) {
+        skipped++;
+        continue;
+      }
+      const norm = normalizeUrl(item.url);
+      if (!norm.valid) {
+        skipped++;
+        continue;
+      }
+      if (item.site_pv !== undefined || item.site_uv !== undefined) {
+        siteMap.set(norm.host, {
+          host: norm.host,
+          site_pv: Math.max(0, Number(item.site_pv || 0)),
+          site_uv: Math.max(0, Number(item.site_uv || 0)),
+          is_pinned: false,
+          is_hidden: false,
+        });
+      }
+      if (item.page_pv !== undefined) {
+        const pathHash = await getPathHash16(norm.path);
+        pageMap.set(`${norm.host}|${pathHash}`, {
+          host: norm.host,
+          path_hash: pathHash,
+          path: norm.path,
+          page_pv: Math.max(0, Number(item.page_pv || 0)),
+        });
       }
     }
 
     const sites = Array.from(siteMap.values());
     const pages = Array.from(pageMap.values());
+    const daily = Array.from(dailyMap.values());
 
-    const MAX_SITES = 200;
-    const MAX_PAGES = 200;
-    const MAX_VISITORS = 2000;
-    if (
-      sites.length > MAX_SITES ||
-      pages.length > MAX_PAGES ||
-      visitorList.length > MAX_VISITORS
-    ) {
+    if (sites.length > 500 || pages.length > 500 || daily.length > 1000 || visitors.length > 2000) {
       return jsonResponse(
         {
           status: 'error',
-          message: `Import batch exceeds limits (max ${MAX_SITES} sites, ${MAX_PAGES} pages, ${MAX_VISITORS} visitors)`,
+          message: 'Import batch exceeds limits (max 500 sites/pages, 1000 daily, 2000 visitors)',
         },
         400
       );
@@ -275,7 +261,8 @@ export async function onRequestPost({ request, env }) {
         p_mode: mode,
         p_sites: sites,
         p_pages: pages,
-        p_visitors: visitorList,
+        p_daily: daily,
+        p_visitors: visitors,
       },
       1
     );

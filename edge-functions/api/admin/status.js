@@ -1,5 +1,6 @@
 import { requireAdmin } from '../../_shared/auth.js';
 import { corsPreflightResponse, jsonResponse } from '../../_shared/cors.js';
+import { getTodayDateKey } from '../../_shared/hash.js';
 import { callRpc, getDb, resolvePgConfig } from '../../_shared/pg-adapter.js';
 
 export function onRequestOptions() {
@@ -14,27 +15,41 @@ export async function onRequestGet({ request, env }) {
 
   const pgCfg = resolvePgConfig(env);
   let dbConnected = false;
-  let totalSites = 0;
-  let totalPages = 0;
-  let totalSitePv = 0;
-  let totalSiteUv = 0;
-  let totalVisitors = 0;
-  let pagesByHost = {};
   let dbError = null;
+  let overview = {
+    totals: {
+      totalSites: 0,
+      visibleSites: 0,
+      hiddenSites: 0,
+      totalSitePv: 0,
+      totalSiteUv: 0,
+      todayPv: 0,
+      todayUv: 0,
+      totalPages: 0,
+      totalVisitors: 0,
+    },
+    sites: [],
+    daily: [],
+    topPages: [],
+  };
 
   try {
     const db = getDb(env);
-    const summary = await callRpc(db, 'eocount_admin_status', {}, 1);
+    const data = await callRpc(
+      db,
+      'eocount_admin_overview',
+      { p_today: getTodayDateKey(), p_days: 30, p_top_limit: 5 },
+      1
+    );
     dbConnected = true;
-    totalSites = Number(summary?.totalSites || 0);
-    totalPages = Number(summary?.totalPages || 0);
-    totalSitePv = Number(summary?.totalSitePv || 0);
-    totalSiteUv = Number(summary?.totalSiteUv || 0);
-    totalVisitors = Number(summary?.totalVisitors || 0);
-    pagesByHost =
-      summary?.pagesByHost && typeof summary.pagesByHost === 'object'
-        ? summary.pagesByHost
-        : {};
+    if (data && typeof data === 'object') {
+      overview = {
+        totals: data.totals || overview.totals,
+        sites: Array.isArray(data.sites) ? data.sites : [],
+        daily: Array.isArray(data.daily) ? data.daily : [],
+        topPages: Array.isArray(data.topPages) ? data.topPages : [],
+      };
+    }
   } catch (err) {
     dbError = err.message;
   }
@@ -42,30 +57,15 @@ export async function onRequestGet({ request, env }) {
   return jsonResponse({
     status: 'success',
     data: {
-      storageBackend: 'postgresql',
+      storage: 'postgresql',
       dbName: pgCfg.dbName,
       dbHost: pgCfg.host,
-      consistency: 'strong',
       dbConnected,
       dbError,
-      // Backward-compatible aliases for frontend / external consumers
-      blobStoreName: pgCfg.dbName,
-      blobConnected: dbConnected,
-      blobError: dbError,
       allowedDomains: env?.ALLOWED_DOMAINS || '',
       filterBots: env?.FILTER_BOTS !== 'false',
       autoMigrateBusuanzi: env?.AUTO_MIGRATE_BUSUANZI === 'true',
-      summary: {
-        totalSites,
-        totalPages,
-        totalSitePv,
-        totalSiteUv,
-        totalVisitors,
-        pagesByHost,
-        nextCursor: null,
-        truncated: false,
-        siteStatsTruncated: false,
-      },
+      ...overview,
     },
   });
 }

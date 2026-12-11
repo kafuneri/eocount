@@ -2,7 +2,7 @@
  * Core PV/UV counter business logic backed by EdgeOne Makers PostgreSQL.
  */
 
-import { getPathHash16, getVisitorHash16 } from './hash.js';
+import { getPathHash16, getTodayDateKey, getVisitorHash16 } from './hash.js';
 import { callRpc } from './pg-adapter.js';
 
 async function fetchBusuanziBaseline(host, path) {
@@ -51,10 +51,6 @@ export async function getCounts(db, host, path) {
     site_pv: Number(res?.site_pv || 0),
     page_pv: Number(res?.page_pv || 0),
   };
-}
-
-function getTodayDateKey(nowMs) {
-  return new Date(nowMs + 8 * 3600_000).toISOString().slice(0, 10);
 }
 
 export async function recordVisit(db, host, path, ip, ua, env) {

@@ -17,8 +17,8 @@ A lightweight, serverless website traffic counter (PV/UV) built on **Tencent Clo
   - Exposes `/api/v2/log` (Vercount v2 format) and `/api/v1/log` (flat JSON).
   - Built-in PJAX / Astro ViewTransitions anti-double-count debounce plus `window.eocountFetch()` / `window.vercountFetch()`.
 - **Primary-Key UV Deduplication**: Stores `SHA-256(host|ip|ua)` short hashes in PostgreSQL (`eocount_visitors`) protected by RLS (`service_role` only).
-- **30-Day Daily Trend**: Automatically aggregates per-day views inside `eocount_sites.daily` (pruned to the latest 30 days) for dashboard visualization.
-- **Bilingual Admin Dashboard (`/admin.html`)**: Single-admin cookie auth, domain pinning & hiding, page search/sort/edit, bulk prune for low-view pages, and JSON export/import (fully backwards-compatible with legacy Blob backups).
+- **Daily PV + New UV Trend**: Dedicated `eocount_daily` table atomically tracks per-day PV and new UV for 30-day trend visualization and today's deltas.
+- **Bilingual Admin Dashboard (`/admin.html`)**: Single-admin cookie auth, cloud-synced domain pinning & hiding, server-side search/sort/pagination, single-SQL low-view bulk prune, and native PostgreSQL JSON v3 export/import.
 
 ## Quick Usage
 
@@ -47,7 +47,7 @@ Site Visitors: <span id="vercount_value_site_uv">Loading</span>
 ## Deployment on EdgeOne Pages
 
 1. Fork this repository and create a new project in **Tencent Cloud EdgeOne Pages (Makers)** (`edgeone.json` configures build and rewrites automatically).
-2. Create a **Makers PostgreSQL** database in the console and run [`db/schema.sql`](db/schema.sql) inside the **SQL Editor**.
+2. Create a **Makers PostgreSQL** database in the console and execute [`db/01-tables.sql`](db/01-tables.sql) followed by [`db/02-admin-rpcs.sql`](db/02-admin-rpcs.sql) inside the **SQL Editor**. (If upgrading from the 3-table schema, run [`db/migrate-v2.sql`](db/migrate-v2.sql) first.)
 3. Bind the database to your project with prefix **`EOCOUNT_PG`** (or default **`MY_PG`**).
 4. Configure the environment variables below and **redeploy** (`EOCOUNT_PG_*` variables are injected automatically by the database binding):
 
@@ -65,7 +65,7 @@ Site Visitors: <span id="vercount_value_site_uv">Loading</span>
 
 ## Migrating Data
 
-In `/admin.html` → **Backup**, you can import either a full v2 backup JSON exported from the legacy Blob version (with or without UV buckets) or simplified historical totals in `Math.max` merge mode:
+In `/admin.html` → **Backup**, you can import either a native PostgreSQL v3 JSON backup (`{ version: 3, data: { sites, pages, daily, visitors } }`) or simplified historical totals in `MAX` merge mode:
 ```json
 {
   "items": [

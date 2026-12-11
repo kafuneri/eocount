@@ -1,9 +1,5 @@
 /**
- * URL normalization, Web Crypto SHA-256 hashing, and Blob directory key builders.
- * Layout:
- *   sites/<host>/summary.json
- *   sites/<host>/pages/<pathHash16>.json
- *   sites/<host>/uv/<bucketHex>.json
+ * URL normalization, Web Crypto SHA-256 hashing, and UTC+8 date helpers.
  */
 
 export async function sha256Hex(input) {
@@ -59,10 +55,6 @@ export function normalizeUrl(rawUrl) {
   };
 }
 
-export function sanitizeHostForKey(host) {
-  return String(host).toLowerCase().replace(/:/g, '_');
-}
-
 export async function getPathHash16(path) {
   return (await sha256Hex(path)).slice(0, 16);
 }
@@ -71,31 +63,6 @@ export async function getVisitorHash16(host, ip, ua) {
   return (await sha256Hex(`${host}|${ip}|${ua}`)).slice(0, 16);
 }
 
-export function getBucketHex(visitorHash16) {
-  const bucketIndex = parseInt(visitorHash16.slice(0, 2), 16) % 64;
-  return bucketIndex.toString(16).padStart(2, '0');
-}
-
-export function buildSiteKey(host) {
-  return `sites/${sanitizeHostForKey(host)}/summary.json`;
-}
-
-export function buildPageKey(host, pathHash16) {
-  return `sites/${sanitizeHostForKey(host)}/pages/${pathHash16}.json`;
-}
-
-export function buildUvKey(host, bucketHex) {
-  return `sites/${sanitizeHostForKey(host)}/uv/${bucketHex}.json`;
-}
-
-export function isSiteKey(key) {
-  return typeof key === 'string' && key.startsWith('sites/') && key.endsWith('/summary.json');
-}
-
-export function isPageKey(key) {
-  return typeof key === 'string' && key.startsWith('sites/') && key.includes('/pages/') && key.endsWith('.json');
-}
-
-export function isUvKey(key) {
-  return typeof key === 'string' && key.startsWith('sites/') && key.includes('/uv/') && key.endsWith('.json');
+export function getTodayDateKey(nowMs = Date.now()) {
+  return new Date(nowMs + 8 * 3600_000).toISOString().slice(0, 10);
 }

@@ -1,5 +1,6 @@
 import { requireAdmin } from '../../_shared/auth.js';
 import { corsPreflightResponse, jsonResponse } from '../../_shared/cors.js';
+import { resolveBusuanziEndpoint } from '../../_shared/counter-service.js';
 import { getTodayDateKey } from '../../_shared/hash.js';
 import { callRpc, getDb, resolvePgConfig } from '../../_shared/pg-adapter.js';
 
@@ -68,6 +69,7 @@ export async function onRequestGet({ request, env }) {
       allowedDomains: env?.ALLOWED_DOMAINS || '',
       filterBots: env?.FILTER_BOTS !== 'false',
       autoMigrateBusuanzi: env?.AUTO_MIGRATE_BUSUANZI === 'true',
+      busuanziHost: resolveBusuanziEndpoint(env).host,
       trendDays: days,
       ...overview,
     },

@@ -57,6 +57,7 @@
 | `ALLOWED_DOMAINS` | 推荐 | 空（放行全部） | 允许统计的域名白名单，逗号分隔，支持通配符（如 `*.example.com`） |
 | `FILTER_BOTS` | 否 | `true` | 是否过滤常见爬虫/脚本（命中时只读不递增） |
 | `AUTO_MIGRATE_BUSUANZI` | 否 | `false` | 首次访问某站点/页面时是否尝试从不蒜子拉取历史基数 |
+| `BUSUANZI_HOST` | 否 | `busuanzi.ibruce.info` | `AUTO_MIGRATE_BUSUANZI=true` 时的自定义不蒜子源站 Host 或完整接口 URL（支持仅填域名、`http(s)://` 或自定义路径） |
 
 5. （可选）在 **域名管理** 中绑定自己的自定义域名（如 `eocount.example.com`）。
 
@@ -330,7 +331,7 @@ DROP TABLE IF EXISTS
 
 ## 从不蒜子 / Vercount / Upstash RDB 迁移
 
-- **从不蒜子迁移**：直接替换脚本地址；如需自动继承旧基数，可开启 `AUTO_MIGRATE_BUSUANZI=true`。
+- **从不蒜子迁移**：直接替换脚本地址；如需自动继承旧基数，可开启 `AUTO_MIGRATE_BUSUANZI=true`（若需对接自建或镜像不蒜子服务，可再配置 `BUSUANZI_HOST`）。
 - **从 Vercount / Upstash Redis（RDB 快照或 REST API）迁移**：
   - `/admin.html` → **备份** 支持导入 **PostgreSQL 原生 `version: 3` JSON** 或 **简化 `items` JSON**，不直接解析二进制 `.rdb` 文件，需先在本地将 Redis 数据转为 JSON：
     - **方法 A（离线 `.rdb` 快照文件）**：用临时本地 Redis 容器挂载 `dump.rdb` 启动（`docker run --rm -p 6379:6379 -v $(pwd)/dump.rdb:/data/dump.rdb redis:7-alpine redis-server --appendonly no`）或使用 `rdbtools` 导出，按站点/页面键读出数值后生成 JSON；

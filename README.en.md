@@ -60,6 +60,7 @@ Site Visitors: <span id="vercount_value_site_uv">Loading</span>
 | `ALLOWED_DOMAINS` | Recommended | Empty (allow all) | Comma-separated allowed domains (supports wildcards like `*.example.com`) |
 | `FILTER_BOTS` | No | `true` | Return read-only counts for known bots/crawlers |
 | `AUTO_MIGRATE_BUSUANZI` | No | `false` | Fetch initial baseline from Busuanzi on first visit |
+| `BUSUANZI_HOST` | No | `busuanzi.ibruce.info` | Custom Busuanzi upstream host or full endpoint URL used when `AUTO_MIGRATE_BUSUANZI=true` (accepts bare host, `http(s)://`, or custom path) |
 
 5. (Optional) Bind a custom domain in **Domain Management** for direct token-free access.
 
@@ -333,7 +334,7 @@ DROP TABLE IF EXISTS
 
 ## Migrating Data (Busuanzi / Vercount / Upstash RDB)
 
-- **From Busuanzi**: Swap the script URL directly; set `AUTO_MIGRATE_BUSUANZI=true` to seed initial counts from Busuanzi on first visit.
+- **From Busuanzi**: Swap the script URL directly; set `AUTO_MIGRATE_BUSUANZI=true` to seed initial counts from Busuanzi on first visit (optionally set `BUSUANZI_HOST` to point at a custom or self-hosted Busuanzi endpoint).
 - **From Vercount / Upstash Redis (`.rdb` snapshot or REST API)**:
   - `/admin.html` → **Backup** imports **PostgreSQL native `version: 3` JSON** or **simplified `items` JSON**. It does not parse binary `.rdb` files directly; convert Redis data locally into JSON first:
     - **Method A (Offline `.rdb` snapshot)**: Mount `dump.rdb` into a temporary local Redis container (`docker run --rm -p 6379:6379 -v $(pwd)/dump.rdb:/data/dump.rdb redis:7-alpine redis-server --appendonly no`) or inspect with `rdbtools`, scan the counter keys, and write JSON.

@@ -29,6 +29,18 @@ export async function onRequestGet({ request, env }) {
     }
 
     const search = (url.searchParams.get('search') || '').trim();
+    let searchAlt = '';
+    if (search) {
+      const encoded = encodeURI(search);
+      if (encoded !== search) {
+        searchAlt = encoded;
+      } else if (search.includes('%')) {
+        try {
+          const decoded = decodeURIComponent(search);
+          if (decoded !== search) searchAlt = decoded;
+        } catch {}
+      }
+    }
     const sort = url.searchParams.get('sort') === 'path' ? 'path' : 'page_pv';
     const dir = url.searchParams.get('dir') === 'asc' ? 'asc' : 'desc';
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10) || 20));
@@ -53,6 +65,7 @@ export async function onRequestGet({ request, env }) {
         p_offset: offset,
         p_prune_threshold: pruneThreshold,
         p_days: days,
+        p_search_alt: searchAlt,
       },
       1
     );

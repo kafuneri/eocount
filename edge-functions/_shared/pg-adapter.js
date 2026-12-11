@@ -68,9 +68,6 @@ export function isRetryablePgError(err) {
   if (code === 'DATABASE_UNAVAILABLE' || code === 'RATE_LIMIT_EXCEEDED') {
     return true;
   }
-  if (typeof err.statusCode === 'number') {
-    return err.statusCode === 429 || err.statusCode >= 500;
-  }
   return false;
 }
 

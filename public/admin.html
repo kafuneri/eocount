@@ -171,8 +171,6 @@
     .domain-metric-nums { display: flex; gap: 28px; }
     .domain-metric-nums .num { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .domain-metric-nums .lbl { font-size: 0.76rem; color: var(--muted); }
-    .domain-top-pages { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
-    .domain-top-row { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); }
 
     /* Controls & Table */
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
@@ -630,6 +628,20 @@
       return json;
     }
 
+    function handleApiError(err, msgElId) {
+      if (err && err.status === 401) {
+        document.getElementById('loginView').classList.remove('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+        return;
+      }
+      const text = (err && err.message) || 'Request failed';
+      const target =
+        (msgElId && document.getElementById(msgElId)) ||
+        document.getElementById('analyticsSaveMsg') ||
+        document.getElementById('overviewEnvMeta');
+      if (target) target.textContent = text;
+    }
+
     function applyLang(lang) {
       currentLang = lang;
       localStorage.setItem('eocount:lang', lang);
@@ -772,23 +784,27 @@
     }
 
     window.togglePinDomain = async function (host, nextVal) {
-      await api('/api/admin/stats', {
-        method: 'PATCH',
-        body: JSON.stringify({ host, is_pinned: nextVal }),
-      });
-      await loadOverview();
+      try {
+        await api('/api/admin/stats', {
+          method: 'PATCH',
+          body: JSON.stringify({ host, is_pinned: nextVal }),
+        });
+        await loadOverview();
+      } catch (err) {
+        handleApiError(err, 'addDomainMsg');
+      }
     };
 
     window.toggleHideDomain = async function (host, nextVal) {
-      await api('/api/admin/stats', {
-        method: 'PATCH',
-        body: JSON.stringify({ host, is_hidden: nextVal }),
-      });
-      if (nextVal && selectedDomain === host) {
-        selectedDomain = null;
-        siteAnalytics = null;
+      try {
+        await api('/api/admin/stats', {
+          method: 'PATCH',
+          body: JSON.stringify({ host, is_hidden: nextVal }),
+        });
+        await loadOverview();
+      } catch (err) {
+        handleApiError(err, 'addDomainMsg');
       }
-      await loadOverview();
     };
 
     window.toggleShowHiddenDomains = function () {
@@ -867,27 +883,36 @@
     async function fetchSiteAnalytics(tableOnly = false) {
       if (!selectedDomain) return;
       const reqId = ++analyticsReqSeq;
-      const qs = new URLSearchParams({
-        host: selectedDomain,
-        search: searchQuery,
-        sort: sortField,
-        dir: sortDir,
-        page: String(pageNumber),
-        limit: String(pageSize),
-        pruneThreshold: String(pruneThreshold),
-      });
-      const res = await api('/api/admin/stats?' + qs.toString());
-      if (reqId !== analyticsReqSeq) return;
-      siteAnalytics = res.data;
-      if (!tableOnly) {
-        draftSitePv = Number(siteAnalytics.site?.site_pv || 0);
-        draftSiteUv = Number(siteAnalytics.site?.site_uv || 0);
-        renderAnalyticsView();
-      } else {
-        const wrap = document.getElementById('tableWrap');
-        if (wrap) wrap.innerHTML = buildTableHtml();
-        const pruneSpan = document.getElementById('pruneBtnText');
-        if (pruneSpan) pruneSpan.textContent = I18N[currentLang].pruneBtn(Number(siteAnalytics.pruneCount || 0));
+      try {
+        const qs = new URLSearchParams({
+          host: selectedDomain,
+          search: searchQuery,
+          sort: sortField,
+          dir: sortDir,
+          page: String(pageNumber),
+          limit: String(pageSize),
+          pruneThreshold: String(pruneThreshold),
+        });
+        const res = await api('/api/admin/stats?' + qs.toString());
+        if (reqId !== analyticsReqSeq) return;
+        const data = res.data;
+        if (pageNumber > 1 && (!data.items || data.items.length === 0) && Number(data.total || 0) > 0) {
+          pageNumber = Math.max(1, Math.ceil(Number(data.total) / pageSize));
+          return fetchSiteAnalytics(tableOnly);
+        }
+        siteAnalytics = data;
+        if (!tableOnly) {
+          draftSitePv = Number(siteAnalytics.site?.site_pv || 0);
+          draftSiteUv = Number(siteAnalytics.site?.site_uv || 0);
+          renderAnalyticsView();
+        } else {
+          const wrap = document.getElementById('tableWrap');
+          if (wrap) wrap.innerHTML = buildTableHtml();
+          const pruneSpan = document.getElementById('pruneBtnText');
+          if (pruneSpan) pruneSpan.textContent = I18N[currentLang].pruneBtn(Number(siteAnalytics.pruneCount || 0));
+        }
+      } catch (err) {
+        if (reqId === analyticsReqSeq) handleApiError(err, 'analyticsSaveMsg');
       }
     }
 
@@ -903,22 +928,26 @@
 
     function renderAnalyticsView() {
       const dict = I18N[currentLang];
-      const domains = getVisibleSites();
+      const allSites = overviewData?.sites || [];
+      const visibleDomains = getVisibleSites();
       const pillsEl = document.getElementById('domainPills');
 
-      if (!domains.length) {
+      if (!allSites.length) {
         pillsEl.innerHTML = '';
         document.getElementById('analyticsBody').innerHTML = `<div class="empty-box">${dict.noDomains}</div>`;
         return;
       }
 
-      if (!selectedDomain || !domains.some(d => d.host === selectedDomain)) {
-        selectDomain(domains[0].host);
+      if (!selectedDomain || !allSites.some(d => d.host === selectedDomain)) {
+        const fallback = visibleDomains[0] || allSites[0];
+        selectDomain(fallback.host);
         return;
       }
 
-      pillsEl.innerHTML = domains.map(d => `
-        <button class="domain-pill ${d.host === selectedDomain ? 'active' : ''}" onclick="selectDomain('${escapeHtml(d.host)}')" type="button">${escapeHtml(d.host)}</button>
+      const selectedSite = allSites.find(d => d.host === selectedDomain);
+      const pillList = selectedSite?.is_hidden ? [...visibleDomains, selectedSite] : visibleDomains;
+      pillsEl.innerHTML = pillList.map(d => `
+        <button class="domain-pill ${d.host === selectedDomain ? 'active' : ''}" onclick="selectDomain('${escapeHtml(d.host)}')" type="button">${escapeHtml(d.host)}${d.is_hidden ? ` (${dict.hiddenBadge})` : ''}</button>
       `).join('');
 
       if (!siteAnalytics || siteAnalytics.site?.host !== selectedDomain) {
@@ -929,7 +958,7 @@
       const pruneCount = Number(siteAnalytics.pruneCount || 0);
       document.getElementById('analyticsBody').innerHTML = `
         <div class="page-header" style="margin-bottom:18px;">
-          <h2 style="font-size:1.3rem;font-weight:700;">${escapeHtml(selectedDomain)}</h2>
+          <h2 style="font-size:1.3rem;font-weight:700;display:flex;align-items:center;gap:8px;">${escapeHtml(selectedDomain)}${selectedSite?.is_hidden ? `<span class="mini-badge">${dict.hiddenBadge}</span>` : ''}</h2>
           <div class="row" style="gap:10px;align-items:center;">
             <div class="prune-bar">
               <span class="prune-label">${dict.prunePrefix}</span>
@@ -1099,33 +1128,41 @@
     window.saveSingleRowByIdx = async function (idx) {
       const item = siteAnalytics?.items?.[idx];
       if (!item || !selectedDomain) return;
-      const edited = dirtyEdits.get(item.path_hash);
-      const pv = edited ? edited.page_pv : Number(item.page_pv || 0);
-      await api('/api/admin/stats', {
-        method: 'PUT',
-        body: JSON.stringify({
-          host: selectedDomain,
-          pages: [{ path_hash: item.path_hash, path: item.path, page_pv: pv }],
-        }),
-      });
-      dirtyEdits.delete(item.path_hash);
-      await loadOverview();
-      await fetchSiteAnalytics(false);
-      const m = document.getElementById('analyticsSaveMsg');
-      if (m) m.textContent = I18N[currentLang].savedMsg;
+      try {
+        const edited = dirtyEdits.get(item.path_hash);
+        const pv = edited ? edited.page_pv : Number(item.page_pv || 0);
+        await api('/api/admin/stats', {
+          method: 'PUT',
+          body: JSON.stringify({
+            host: selectedDomain,
+            pages: [{ path_hash: item.path_hash, path: item.path, page_pv: pv }],
+          }),
+        });
+        dirtyEdits.delete(item.path_hash);
+        await loadOverview();
+        await fetchSiteAnalytics(false);
+        const m = document.getElementById('analyticsSaveMsg');
+        if (m) m.textContent = I18N[currentLang].savedMsg;
+      } catch (err) {
+        handleApiError(err, 'analyticsSaveMsg');
+      }
     };
 
     window.deletePageByIdx = async function (idx) {
       const item = siteAnalytics?.items?.[idx];
       if (!item || !selectedDomain) return;
       if (!confirm(I18N[currentLang].confirmDelPage(item.path))) return;
-      await api('/api/admin/stats', {
-        method: 'DELETE',
-        body: JSON.stringify({ action: 'page', host: selectedDomain, path_hash: item.path_hash }),
-      });
-      dirtyEdits.delete(item.path_hash);
-      await loadOverview();
-      await fetchSiteAnalytics(false);
+      try {
+        await api('/api/admin/stats', {
+          method: 'DELETE',
+          body: JSON.stringify({ action: 'page', host: selectedDomain, path_hash: item.path_hash }),
+        });
+        dirtyEdits.delete(item.path_hash);
+        await loadOverview();
+        await fetchSiteAnalytics(false);
+      } catch (err) {
+        handleApiError(err, 'analyticsSaveMsg');
+      }
     };
 
     window.toggleRowMenu = function (e, idx) {
@@ -1172,15 +1209,19 @@
     window.addNewPage = async function (e) {
       e.preventDefault();
       if (!selectedDomain) return;
-      let path = document.getElementById('newPagePathInput').value.trim();
-      if (!path.startsWith('/')) path = '/' + path;
-      const views = Math.max(0, parseInt(document.getElementById('newPageViewsInput').value || 0, 10));
-      await api('/api/admin/stats', {
-        method: 'PUT',
-        body: JSON.stringify({ host: selectedDomain, pages: [{ path, page_pv: views }] }),
-      });
-      await loadOverview();
-      await fetchSiteAnalytics(false);
+      try {
+        let path = document.getElementById('newPagePathInput').value.trim();
+        if (!path.startsWith('/')) path = '/' + path;
+        const views = Math.max(0, parseInt(document.getElementById('newPageViewsInput').value || 0, 10));
+        await api('/api/admin/stats', {
+          method: 'PUT',
+          body: JSON.stringify({ host: selectedDomain, pages: [{ path, page_pv: views }] }),
+        });
+        await loadOverview();
+        await fetchSiteAnalytics(false);
+      } catch (err) {
+        handleApiError(err, 'analyticsSaveMsg');
+      }
     };
 
     window.pruneLowViewPages = async function () {
@@ -1223,16 +1264,20 @@
 
     window.deleteDomain = async function (host) {
       if (!confirm(I18N[currentLang].confirmDelDomain(host))) return;
-      await api('/api/admin/stats', {
-        method: 'DELETE',
-        body: JSON.stringify({ action: 'domain', host }),
-      });
-      if (selectedDomain === host) {
-        selectedDomain = null;
-        siteAnalytics = null;
+      try {
+        await api('/api/admin/stats', {
+          method: 'DELETE',
+          body: JSON.stringify({ action: 'domain', host }),
+        });
+        if (selectedDomain === host) {
+          selectedDomain = null;
+          siteAnalytics = null;
+        }
+        await loadOverview();
+        renderDomainsView();
+      } catch (err) {
+        handleApiError(err, 'addDomainMsg');
       }
-      await loadOverview();
-      renderDomainsView();
     };
 
     async function loadOverview() {
@@ -1241,7 +1286,7 @@
       renderOverview();
       if (currentView === 'domains') renderDomainsView();
       if (currentView === 'analytics') {
-        if (selectedDomain && overviewData.sites.some(s => s.host === selectedDomain && !s.is_hidden)) {
+        if (selectedDomain && overviewData.sites.some(s => s.host === selectedDomain)) {
           await fetchSiteAnalytics(false);
         } else {
           selectedDomain = null;
@@ -1271,11 +1316,19 @@
     document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
     document.getElementById('langToggle').addEventListener('click', () => applyLang(currentLang === 'zh' ? 'en' : 'zh'));
     document.getElementById('langToggleLogin').addEventListener('click', () => applyLang(currentLang === 'zh' ? 'en' : 'zh'));
-    document.getElementById('refreshAllBtn').addEventListener('click', loadOverview);
-    document.getElementById('analyticsSyncBtn').addEventListener('click', () => { loadOverview(); });
+    document.getElementById('refreshAllBtn').addEventListener('click', async () => {
+      try { await loadOverview(); } catch (err) { handleApiError(err, 'overviewEnvMeta'); }
+    });
+    document.getElementById('analyticsSyncBtn').addEventListener('click', async () => {
+      try { await loadOverview(); } catch (err) { handleApiError(err, 'analyticsSaveMsg'); }
+    });
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-      await api('/api/admin/logout', { method: 'POST' });
-      init();
+      try {
+        await api('/api/admin/logout', { method: 'POST' });
+        await init();
+      } catch (err) {
+        handleApiError(err, 'overviewEnvMeta');
+      }
     });
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -1292,36 +1345,46 @@
       e.preventDefault();
       const raw = document.getElementById('newDomainInput').value.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
       if (!raw) return;
-      await api('/api/admin/stats', { method: 'PUT', body: JSON.stringify({ host: raw, site_pv: 0, site_uv: 0 }) });
-      document.getElementById('newDomainInput').value = '';
-      await loadOverview();
-      renderDomainsView();
+      try {
+        await api('/api/admin/stats', { method: 'PUT', body: JSON.stringify({ host: raw, site_pv: 0, site_uv: 0 }) });
+        document.getElementById('newDomainInput').value = '';
+        const msgEl = document.getElementById('addDomainMsg');
+        if (msgEl) msgEl.textContent = '';
+        await loadOverview();
+        renderDomainsView();
+      } catch (err) {
+        handleApiError(err, 'addDomainMsg');
+      }
     });
 
     document.getElementById('exportBtn').addEventListener('click', async () => {
-      const includeVisitors = document.getElementById('exportIncludeVisitors').checked;
       const msg = document.getElementById('backupMsg');
-      const data = { sites: [], pages: [], daily: [], visitors: [] };
-      let cursor = 'sites:0';
-      let exportedAt = new Date().toISOString();
-      while (cursor) {
-        const qs = new URLSearchParams({ includeVisitors: String(includeVisitors), cursor });
-        const res = await api('/api/admin/backup?' + qs.toString());
-        const tbl = res.data.table;
-        if (tbl && Array.isArray(data[tbl]) && Array.isArray(res.data.rows)) {
-          data[tbl].push(...res.data.rows);
+      try {
+        const includeVisitors = document.getElementById('exportIncludeVisitors').checked;
+        const data = { sites: [], pages: [], daily: [], visitors: [] };
+        let cursor = 'sites:0';
+        let exportedAt = new Date().toISOString();
+        while (cursor) {
+          const qs = new URLSearchParams({ includeVisitors: String(includeVisitors), cursor });
+          const res = await api('/api/admin/backup?' + qs.toString());
+          const tbl = res.data.table;
+          if (tbl && Array.isArray(data[tbl]) && Array.isArray(res.data.rows)) {
+            data[tbl].push(...res.data.rows);
+          }
+          exportedAt = res.data.exportedAt || exportedAt;
+          msg.textContent = `${data.sites.length} sites · ${data.pages.length} pages · ${data.daily.length} daily${includeVisitors ? ' · ' + data.visitors.length + ' visitors' : ''} ...`;
+          cursor = res.data.nextCursor || null;
         }
-        exportedAt = res.data.exportedAt || exportedAt;
-        msg.textContent = `${data.sites.length} sites · ${data.pages.length} pages · ${data.daily.length} daily${includeVisitors ? ' · ' + data.visitors.length + ' visitors' : ''} ...`;
-        cursor = res.data.nextCursor || null;
+        msg.textContent = '';
+        const payload = { version: 3, storage: 'postgresql', exportedAt, data };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'eocount-pg-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+      } catch (err) {
+        handleApiError(err, 'backupMsg');
       }
-      msg.textContent = '';
-      const payload = { version: 3, storage: 'postgresql', exportedAt, data };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'eocount-pg-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-      a.click();
     });
 
     document.getElementById('importFile').addEventListener('change', async (e) => {

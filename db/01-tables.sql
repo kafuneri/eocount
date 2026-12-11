@@ -104,10 +104,10 @@ CREATE OR REPLACE FUNCTION public.eocount_delete_domain(p_host text)
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE v_p bigint := 0; v_d bigint := 0; v_v bigint := 0; v_s bigint := 0;
 BEGIN
-  DELETE FROM eocount_pages WHERE host = p_host; GET DIAGNOSTICS v_p = ROW_COUNT;
-  DELETE FROM eocount_daily WHERE host = p_host; GET DIAGNOSTICS v_d = ROW_COUNT;
   DELETE FROM eocount_visitors WHERE host = p_host; GET DIAGNOSTICS v_v = ROW_COUNT;
   DELETE FROM eocount_sites WHERE host = p_host; GET DIAGNOSTICS v_s = ROW_COUNT;
+  DELETE FROM eocount_pages WHERE host = p_host; GET DIAGNOSTICS v_p = ROW_COUNT;
+  DELETE FROM eocount_daily WHERE host = p_host; GET DIAGNOSTICS v_d = ROW_COUNT;
   RETURN jsonb_build_object('deletedSites', v_s, 'deletedPages', v_p, 'deletedDaily', v_d, 'deletedVisitors', v_v);
 END;
 $$;

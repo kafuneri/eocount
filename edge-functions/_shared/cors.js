@@ -4,7 +4,7 @@
 
 export const BASE_CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Browser-Token',
 };
 
@@ -69,7 +69,7 @@ export function getClientIp(request) {
 }
 
 const BOT_PATTERN =
-  /\b(bot|spider|crawler|slurp|curl|wget|python-requests|python-urllib|httpx|aiohttp|go-http-client|java\/|okhttp|headlesschrome|phantomjs|postmanruntime|insomnia)\b/i;
+  /(?:bot|spider|crawler)\b|\b(?:slurp|curl|wget|python-requests|python-urllib|httpx|aiohttp|go-http-client|java\/|okhttp|headlesschrome|phantomjs|postmanruntime|insomnia)\b/i;
 
 export function isBotUserAgent(ua) {
   if (!ua || !ua.trim()) return true;

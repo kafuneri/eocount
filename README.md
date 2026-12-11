@@ -6,7 +6,18 @@
 
 基于 **腾讯云 EdgeOne Pages (Makers)** 与 **Makers PostgreSQL**（HTTPS Data API + SQL RPC 原子自增）的单管理员、高并发不丢数网站访问量统计服务，100% 兼容 **Vercount** 与 **不蒜子（Busuanzi）** 前端标签及 `/api/v2/log`、`/api/v1/log` 接口。
 
-> 若需使用旧版无数据库 EdgeOne Blob 存储版本，可切换至仓库的 [`blob`](../../tree/blob) 分支。
+> 若需无外部数据库版本（仅依赖 EdgeOne Blob，适合免费版不想配置 PostgreSQL 或长期低频不想休眠的场景），可切换至仓库的 [`blob`](../../tree/blob) 分支。
+
+## 分支与存储架构对比（`main` vs `blob`）
+
+| 维度 | `main`（Makers PostgreSQL 版 · 推荐） | [`blob`](../../tree/blob)（EdgeOne Blob 零数据库版） |
+| :--- | :--- | :--- |
+| **并发准确性** | 单次 `db.rpc()` 事务内行锁原子递增，高并发 / 跨网刷新 **0 丢数** | 强一致读 + `waitUntil` 异步写，极短间隔（~200ms）并发可能读旧值 |
+| **实测响应耗时** | 同步落盘约 **~239 ms**（广州 PG + Edge Functions） | 强一致读 + 后台写约 **250–500 ms**（受 Blob `consistency: "strong"` 耗时影响） |
+| **UV 去重扩展** | 主键索引 `eocount_visitors(host, visitor_hash)`，$O(\log N)$ 恒快 | 64 个 JSON 桶按整桶反序列化读写，$O(N)$ 随总访客量线性增大 |
+| **后台检索与清理** | 全站真实 Top 5、服务端搜索/排序/分页、单条 SQL 瞬时清理低访问页面、云端同步置顶/隐藏 | 浏览器分批拉取（受 64 次子请求 / 8 并发约束）、分批删除、本地 `localStorage` 置顶/隐藏 |
+| **免费版配额与边界** | 单库 **100 MB**（含约 8.1 MB 系统底噪，约 91.9 MB 可用）；**连续 7 天无请求自动休眠备份**（控制台一键恢复）；Beta 阶段暂未限制月度读写次数 | 总空间 **1 GB**；每月 **100 万次读 + 20 万次写/列举 + 10 GB 传输**；**永不休眠** |
+| **备份与迁移格式** | 原生结构化 `version: 3` JSON（`sites` / `pages` / `daily` / `visitors`） | Blob 目录映射 `version: 2` JSON（`sites/*/summary.json`、`pages/*`、`uv/*`） |
 
 ## 核心特性
 
@@ -60,6 +71,17 @@
 | `BUSUANZI_HOST` | 否 | `busuanzi.ibruce.info` | `AUTO_MIGRATE_BUSUANZI=true` 时的自定义不蒜子源站 Host 或完整接口 URL（支持仅填域名、`http(s)://` 或自定义路径） |
 
 5. （可选）在 **域名管理** 中绑定自己的自定义域名（如 `eocount.example.com`）。
+
+### 客户端 API 与常见问题说明
+
+- **前端手动触发与错误诊断（`/js`）**：
+  - 支持在 SPA / PJAX 路由切换后调用 `window.eocountFetch()`（兼容 `window.vercountFetch()`）手动重新拉取并递增当前页计数。
+  - 请求异常时会写入 **`window.eocountLastError`**（`{ status, message }`，例如 `HTTP 403: Domain not allowed` 或 `Timeout`），首页 DEMO 点击「点击刷新」会直接展示具体失败原因。
+- **`ALLOWED_DOMAINS` 与预览域名白名单**：
+  - 若开启域名白名单，除你的正式博客域名外，如需使用 EdgeOne Pages 自带预览域名访问统计首页，请一并加入 `*.edgeone.cool`（生产默认分支）和 `*.edgeone.run`（预览分支）。
+- **PostgreSQL 免费版配额与运维注意点**：
+  - **100 MB 存储空间**：新建空库系统表与元数据约占 8.1 MB，实际可用约 91.9 MB。若达上限库会变为只读并返回 `429 DATABASE_STORAGE_FULL`；由于普通 `DELETE` 不会立即释放磁盘页，请在 SQL 编辑器单独执行 `TRUNCATE` 或 `DROP` 释放空间（约 5 分钟内自动恢复写入）。
+  - **7 天闲置自动暂停**：免费版数据库连续 7 天没有任何请求会自动休眠并备份数据（项目绑定关系保留），随时可在 EdgeOne 控制台一键恢复；线上博客正常每周有访问或任意心跳访问均不会触发暂停。
 
 ## PostgreSQL 建表与初始化 SQL
 

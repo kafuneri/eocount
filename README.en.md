@@ -6,7 +6,18 @@
 
 A lightweight, serverless website traffic counter (PV/UV) built on **Tencent Cloud EdgeOne Pages (Makers)** and **Makers PostgreSQL** (HTTPS Data API + atomic SQL RPC). Designed as a fast, zero-race-condition, drop-in replacement for **Vercount** and **Busuanzi**.
 
-> For the legacy database-less EdgeOne Blob edition, see the [`blob`](../../tree/blob) branch.
+> Looking for a zero-database edition backed purely by EdgeOne Blob (1 GB free quota, never pauses on idle)? Switch to the [`blob`](../../tree/blob) branch.
+
+## Architecture Comparison (`main` vs `blob`)
+
+| Dimension | `main` (Makers PostgreSQL · Recommended) | [`blob`](../../tree/blob) (Zero-Database EdgeOne Blob) |
+| :--- | :--- | :--- |
+| **Concurrency Safety** | Single `db.rpc()` row locks increment PV, dedup UV, and track daily totals atomically — **0 lost counts** | Strong read + `waitUntil` async write; sub-200ms concurrent bursts can hit a stale read window |
+| **Measured Latency** | Sync atomic commit in **~239 ms** (Guangzhou PG + Edge Functions) | **~250–500 ms** (strong read latency + background write) |
+| **UV Dedup Scaling** | Primary-key B-tree `eocount_visitors(host, visitor_hash)`, stays $O(\log N)$ | 64 sharded JSON arrays parsed & rewritten whole per new UV ($O(N)$) |
+| **Dashboard Capabilities** | Global Top Pages, server-side search/sort/pagination, single-SQL threshold prune, cloud-synced pin/hide | Client-side chunked fetch (bounded by 64 subrequest / 8 concurrency limits), chunked delete, local `localStorage` pin/hide |
+| **Free-Tier Quotas** | **100 MB** per DB (~8.1 MB system baseline, ~91.9 MB usable); **auto-pauses after 7 idle days** (backed up, one-click resume); no monthly read/write op cap in Beta | **1 GB** storage; **1M reads + 200k writes/lists + 10 GB egress/month**; **never pauses** |
+| **Backup Format** | Native relational `version: 3` JSON (`sites`, `pages`, `daily`, `visitors`) | Blob key-map `version: 2` JSON (`sites/*/summary.json`, `pages/*`, `uv/*`) |
 
 ## Features
 
@@ -63,6 +74,17 @@ Site Visitors: <span id="vercount_value_site_uv">Loading</span>
 | `BUSUANZI_HOST` | No | `busuanzi.ibruce.info` | Custom Busuanzi upstream host or full endpoint URL used when `AUTO_MIGRATE_BUSUANZI=true` (accepts bare host, `http(s)://`, or custom path) |
 
 5. (Optional) Bind a custom domain in **Domain Management** for direct token-free access.
+
+### Client API & Operational Notes
+
+- **Client Hooks & Diagnostics (`/js`)**:
+  - Call `window.eocountFetch()` (or alias `window.vercountFetch()`) to manually refresh counters after custom SPA route transitions.
+  - Failed requests expose **`window.eocountLastError`** (`{ status, message }`, e.g. `HTTP 403: Domain not allowed` or `Timeout`), surfaced directly on the home demo page when clicking Refresh.
+- **Preview Domains in `ALLOWED_DOMAINS`**:
+  - When enabling `ALLOWED_DOMAINS`, remember that EdgeOne assigns `*.edgeone.cool` to production branch default domains and `*.edgeone.run` to preview branch deployments — include whichever you plan to test with alongside your custom domains.
+- **PostgreSQL Free-Tier Quotas & Maintenance**:
+  - **100 MB Storage Cap**: An empty instance reserves ~8.1 MB for PostgreSQL system catalogs (~91.9 MB usable). Hitting the cap switches the DB to read-only (`429 DATABASE_STORAGE_FULL`); normal `DELETE` does not immediately reclaim disk pages, so run a standalone `TRUNCATE` or `DROP` in the SQL Editor (writes resume within ~5 minutes).
+  - **7-Day Idle Pause**: Free-tier databases auto-pause and snapshot after 7 consecutive days with zero queries (project bindings remain intact) and can be resumed in one click from the console.
 
 ## PostgreSQL Schema & Initialization SQL
 

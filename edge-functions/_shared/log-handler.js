@@ -106,7 +106,7 @@ export async function handleLogPost(context, version = 'v2') {
       return formatResponse(version, counts, 'Bot request (read-only)', 200);
     }
 
-    const ip = getClientIp(request);
+    const ip = getClientIp(request, context);
     const counts = await recordVisit(
       db,
       normalized.host,

@@ -69,7 +69,7 @@ export function getClientIp(request) {
 }
 
 const BOT_PATTERN =
-  /\b(bot|spider|crawler|slurp|curl|wget|python-requests|python-urllib|httpx|aiohttp|go-http-client|java\/|okhttp|headlesschrome|phantomjs|postmanruntime|insomnia)\b/i;
+  /(?:bot|spider|crawler)\b|\b(?:slurp|curl|wget|python-requests|python-urllib|httpx|aiohttp|go-http-client|java\/|okhttp|headlesschrome|phantomjs|postmanruntime|insomnia)\b/i;
 
 export function isBotUserAgent(ua) {
   if (!ua || !ua.trim()) return true;

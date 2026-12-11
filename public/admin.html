@@ -256,6 +256,20 @@
       gap: 12px; padding: 14px 4px 0; font-size: 0.8rem; color: var(--muted);
     }
     .msg { font-size: 0.84rem; margin-top: 10px; color: var(--muted); }
+    .trend-title-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 0.92rem; font-weight: 600; flex-wrap: wrap; }
+    .trend-stepper {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 6px; border-radius: 6px; background: var(--eo-soft); color: var(--eo-blue);
+      font-variant-numeric: tabular-nums; font-weight: 700;
+    }
+    .trend-arrows { display: inline-flex; flex-direction: column; gap: 1px; line-height: 1; }
+    .trend-arrow-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 15px; height: 11px; padding: 0; border: none; border-radius: 3px;
+      background: transparent; color: #94a3b8; cursor: pointer; transition: color 0.15s, background 0.15s;
+    }
+    .trend-arrow-btn:hover:not(:disabled) { color: #475569; background: rgba(148, 163, 184, 0.22); }
+    .trend-arrow-btn:disabled { opacity: 0.3; cursor: not-allowed; }
     .empty-box {
       border: 1px dashed var(--border-strong); border-radius: 12px; padding: 36px 20px;
       text-align: center; color: var(--muted); background: var(--surface);
@@ -528,7 +542,10 @@
         hideTitle: '隐藏站点', unhideTitle: '取消隐藏',
         favTitle: '收藏置顶', unfavTitle: '取消收藏',
         hiddenBadge: '已隐藏', pinnedBadge: '置顶',
-        todayLabel: n => `今日 +${n}`, trendTitle: '近 30 天访问趋势', trendTotal30: n => `近 30 天共 ${n.toLocaleString()} 次`,
+        todayLabel: n => `今日 +${n}`, todayUvLabel: n => `今日新增 +${n}`,
+        trendPrefix: '近', trendSuffix: '天访问趋势（PV / 新增 UV）',
+        trendTotal: (days, pv, uv) => uv > 0 ? `近 ${days} 天共 ${pv.toLocaleString()} 次浏览 · ${uv.toLocaleString()} 新增访客` : `近 ${days} 天共 ${pv.toLocaleString()} 次浏览`,
+        trendUpTitle: '延长统计周期', trendDownTitle: '缩短统计周期',
         trendEmpty: '暂无每日趋势数据（新访问将自动开始累计）',
         hiddenNote: n => `已隐藏 ${n} 个站点`,
         backupTitle: '备份与历史数据导入', includeUvLabel: '导出时包含访客去重桶', exportBtn: '一键导出文件',
@@ -574,7 +591,10 @@
         hideTitle: 'Hide domain', unhideTitle: 'Unhide domain',
         favTitle: 'Pin / Favorite', unfavTitle: 'Unfavorite',
         hiddenBadge: 'Hidden', pinnedBadge: 'Pinned',
-        todayLabel: n => `+${n} today`, trendTitle: 'Last 30 Days Trend', trendTotal30: n => `${n.toLocaleString()} views in 30d`,
+        todayLabel: n => `+${n} today`, todayUvLabel: n => `+${n} new today`,
+        trendPrefix: 'Last', trendSuffix: 'Days Trend (PV / New UV)',
+        trendTotal: (days, pv, uv) => uv > 0 ? `${pv.toLocaleString()} views · ${uv.toLocaleString()} new visitors in ${days}d` : `${pv.toLocaleString()} views in ${days}d`,
+        trendUpTitle: 'Longer range', trendDownTitle: 'Shorter range',
         trendEmpty: 'No daily trend data yet (accumulates automatically on new visits)',
         hiddenNote: n => `${n} hidden`,
         backupTitle: 'JSON Backup & Historical Import', includeUvLabel: 'Include UV dedup buckets on export', exportBtn: 'Export JSON',
@@ -607,6 +627,10 @@
     let loadingPagesProgress = null; // { host, loaded, total } | null
     let showHiddenDomains = false;
     const dirtyPagePaths = new Set();
+    const TREND_STEPS = [7, 30, 90, 365];
+    let trendDays = TREND_STEPS.includes(Number(localStorage.getItem('eocount:trendDays')))
+      ? Number(localStorage.getItem('eocount:trendDays'))
+      : 30;
 
     function loadStringSet(key) {
       try {
@@ -660,6 +684,20 @@
       return json;
     }
 
+    function handleApiError(err, msgElId) {
+      if (err && err.status === 401) {
+        document.getElementById('loginView').classList.remove('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+        return;
+      }
+      const text = (err && err.message) || 'Request failed';
+      const target =
+        (msgElId && document.getElementById(msgElId)) ||
+        document.getElementById('analyticsSaveMsg') ||
+        document.getElementById('overviewEnvMeta');
+      if (target) target.textContent = text;
+    }
+
     function applyLang(lang) {
       currentLang = lang;
       localStorage.setItem('eocount:lang', lang);
@@ -707,12 +745,13 @@
       for (const item of allItems) {
         const host = item.host;
         if (!host) continue;
-        if (!map.has(host)) map.set(host, { name: host, sitePv: 0, siteUv: 0, daily: {}, pages: [] });
+        if (!map.has(host)) map.set(host, { name: host, sitePv: 0, siteUv: 0, daily: {}, dailyUv: {}, pages: [] });
         const d = map.get(host);
         if (item.kind === 'site') {
           d.sitePv = Number(item.site_pv || 0);
           d.siteUv = Number(item.site_uv || 0);
           d.daily = item.daily && typeof item.daily === 'object' ? item.daily : {};
+          d.dailyUv = item.dailyUv && typeof item.dailyUv === 'object' ? item.dailyUv : {};
         }
       }
       let list = Array.from(map.values());
@@ -820,69 +859,123 @@
         draftPages = [];
         if (shouldRender) renderAnalyticsView();
       }
-      const pages = await loadDomainPages(host, false, (loaded, total) => {
+      try {
+        const pages = await loadDomainPages(host, false, (loaded, total) => {
+          if (selectedDomain === host) {
+            loadingPagesProgress = { host, loaded, total };
+            const barText = document.getElementById('pagesProgressText');
+            const barFill = document.getElementById('pagesProgressFill');
+            if (barText) barText.textContent = I18N[currentLang].loadingPages(loaded, total);
+            if (barFill && total > 0) barFill.style.width = Math.min(100, Math.round((loaded / total) * 100)) + '%';
+          }
+        });
         if (selectedDomain === host) {
-          loadingPagesProgress = { host, loaded, total };
-          const barText = document.getElementById('pagesProgressText');
-          const barFill = document.getElementById('pagesProgressFill');
-          if (barText) barText.textContent = I18N[currentLang].loadingPages(loaded, total);
-          if (barFill && total > 0) barFill.style.width = Math.min(100, Math.round((loaded / total) * 100)) + '%';
+          loadingPagesProgress = null;
+          draftPages = pages.map(p => ({ key: p.key, path: p.path || '/', views: Number(p.page_pv || 0) }));
+          if (shouldRender) renderAnalyticsView();
         }
-      });
-      if (selectedDomain === host) {
-        loadingPagesProgress = null;
-        draftPages = pages.map(p => ({ key: p.key, path: p.path || '/', views: Number(p.page_pv || 0) }));
-        if (shouldRender) renderAnalyticsView();
+      } catch (err) {
+        if (selectedDomain === host) {
+          loadingPagesProgress = null;
+          if (shouldRender) renderAnalyticsView();
+          handleApiError(err, 'analyticsSaveMsg');
+        }
       }
     }
 
-    function getLast30DaysKeys() {
+    window.stepTrendDays = function (delta) {
+      const nextIdx = TREND_STEPS.indexOf(trendDays) + delta;
+      if (nextIdx < 0 || nextIdx >= TREND_STEPS.length) return;
+      trendDays = TREND_STEPS[nextIdx];
+      localStorage.setItem('eocount:trendDays', String(trendDays));
+      if (currentView === 'analytics') renderAnalyticsView();
+      else renderOverview();
+    };
+
+    function getLastNDaysKeys(n) {
       const keys = [];
       const now = Date.now();
-      for (let i = 29; i >= 0; i--) {
+      for (let i = n - 1; i >= 0; i--) {
         keys.push(new Date(now + 8 * 3600_000 - i * 86400_000).toISOString().slice(0, 10));
       }
       return keys;
     }
 
-    function renderTrendCard(dailyMap, titleText) {
+    function renderTrendCard(dailyMap, dailyUvMap, n = trendDays) {
       const dict = I18N[currentLang];
-      const days = getLast30DaysKeys();
-      const counts = days.map(day => Number(dailyMap?.[day] || 0));
-      const total30 = counts.reduce((a, b) => a + b, 0);
-      const maxVal = Math.max(1, ...counts);
+      const days = getLastNDaysKeys(n);
+      const stepIdx = TREND_STEPS.indexOf(n);
+      const series = days.map(day => ({
+        pv: Number(dailyMap?.[day] || 0),
+        uv: Number(dailyUvMap?.[day] || 0),
+      }));
+      const totalPv = series.reduce((a, b) => a + b.pv, 0);
+      const totalUv = series.reduce((a, b) => a + b.uv, 0);
+      const maxPv = Math.max(1, ...series.map(x => x.pv));
 
-      if (total30 === 0) {
+      const headerLeft = `<span class="trend-title-wrap">
+        <span>${dict.trendPrefix}</span>
+        <span class="trend-stepper">
+          <span>${n}</span>
+          <span class="trend-arrows">
+            <button type="button" class="trend-arrow-btn" onclick="stepTrendDays(1)" ${stepIdx >= TREND_STEPS.length - 1 ? 'disabled' : ''} title="${dict.trendUpTitle}" aria-label="${dict.trendUpTitle}">
+              <svg width="10" height="7" viewBox="0 0 10 7" fill="none"><path d="M1.5 5.5L5 2l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button type="button" class="trend-arrow-btn" onclick="stepTrendDays(-1)" ${stepIdx <= 0 ? 'disabled' : ''} title="${dict.trendDownTitle}" aria-label="${dict.trendDownTitle}">
+              <svg width="10" height="7" viewBox="0 0 10 7" fill="none"><path d="M1.5 1.5L5 5l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </span>
+        </span>
+        <span>${dict.trendSuffix}</span>
+      </span>`;
+
+      if (totalPv === 0) {
         return `<div class="card" style="padding:16px 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-size:0.9rem;font-weight:600;">${escapeHtml(titleText)}</span>
-            <span style="font-size:0.8rem;color:var(--muted);">${dict.trendTotal30(0)}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            ${headerLeft}
+            <span style="font-size:0.8rem;color:var(--muted);">${dict.trendTotal(n, 0, 0)}</span>
           </div>
           <div style="font-size:0.82rem;color:var(--muted);">${dict.trendEmpty}</div>
         </div>`;
       }
 
-      const w = 600, h = 92, barGap = 4;
-      const barW = (w - barGap * (days.length - 1)) / days.length;
+      const w = 600, h = 92;
+      let barW, barGap = 0, rx = 2.5, slotW = 0;
+      if (n <= 7) {
+        slotW = w / n;
+        barW = Math.min(36, slotW - 12);
+        rx = 3;
+      } else {
+        barGap = n <= 30 ? 4 : (n <= 90 ? 1.5 : 0.35);
+        barW = Math.max(0.8, (w - barGap * (n - 1)) / n);
+        rx = n <= 30 ? 2.5 : (n <= 90 ? 1.5 : 0.6);
+      }
+
       const bars = days.map((day, idx) => {
-        const val = counts[idx];
-        const barH = val > 0 ? Math.max(4, Math.round((val / maxVal) * (h - 10))) : 2;
-        const x = (idx * (barW + barGap)).toFixed(1);
+        const { pv, uv } = series[idx];
+        const barH = pv > 0 ? Math.max(4, Math.round((pv / maxPv) * (h - 10))) : 2;
+        const uvH = uv > 0 ? Math.max(2, Math.min(barH, Math.round((uv / maxPv) * (h - 10)))) : 0;
+        const xNum = n <= 7 ? (idx * slotW + (slotW - barW) / 2) : (idx * (barW + barGap));
+        const x = xNum.toFixed(1);
         const y = h - barH;
-        const fill = val > 0 ? '#2563eb' : 'rgba(37,99,235,0.12)';
-        return `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${barH}" rx="2.5" fill="${fill}"><title>${day}: ${val}</title></rect>`;
+        const fill = pv > 0 ? '#2563eb' : 'rgba(37,99,235,0.12)';
+        const uvRect = uvH > 0 ? `<rect x="${x}" y="${h - uvH}" width="${barW.toFixed(1)}" height="${uvH}" rx="${rx}" fill="#0ea5e9" opacity="0.85"></rect>` : '';
+        return `<g><rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${barH}" rx="${rx}" fill="${fill}"></rect>${uvRect}<title>${day}: PV ${pv}${uv > 0 ? ', New UV ' + uv : ''}</title></g>`;
       }).join('');
 
+      const fmtLbl = d => (n >= 365 ? d : d.slice(5));
+      const midIdx = Math.floor((n - 1) / 2);
+
       return `<div class="card" style="padding:18px 20px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <span style="font-size:0.92rem;font-weight:600;">${escapeHtml(titleText)}</span>
-          <span style="font-size:0.82rem;font-weight:600;color:var(--eo-blue);">${dict.trendTotal30(total30)}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+          ${headerLeft}
+          <span style="font-size:0.82rem;font-weight:600;color:var(--eo-blue);">${dict.trendTotal(n, totalPv, totalUv)}</span>
         </div>
         <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:92px;display:block;overflow:visible;">${bars}</svg>
         <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--muted);margin-top:6px;">
-          <span>${days[0].slice(5)}</span>
-          <span>${days[14].slice(5)}</span>
-          <span>${days[29].slice(5)}</span>
+          <span>${fmtLbl(days[0])}</span>
+          <span>${fmtLbl(days[midIdx])}</span>
+          <span>${fmtLbl(days[n - 1])}</span>
         </div>
       </div>`;
     }
@@ -899,6 +992,7 @@
       let totalPages = 0;
       const pagesByHost = statusData.summary?.pagesByHost;
       const mergedDaily = {};
+      const mergedDailyUv = {};
 
       for (const d of visible) {
         totalPv += d.sitePv;
@@ -911,6 +1005,11 @@
             mergedDaily[day] = (mergedDaily[day] || 0) + Number(val || 0);
           }
         }
+        if (d.dailyUv) {
+          for (const [day, val] of Object.entries(d.dailyUv)) {
+            mergedDailyUv[day] = (mergedDailyUv[day] || 0) + Number(val || 0);
+          }
+        }
       }
       if (!pagesByHost) {
         totalPages = statusData.summary?.totalPages || 0;
@@ -918,13 +1017,14 @@
 
       const todayKey = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
       const todayPv = Number(mergedDaily[todayKey] || 0);
+      const todayUv = Number(mergedDailyUv[todayKey] || 0);
 
       document.getElementById('ovSitePv').textContent = totalPv.toLocaleString();
       document.getElementById('ovSiteUv').textContent = totalUv.toLocaleString();
       document.getElementById('ovDomains').textContent = visible.length;
       document.getElementById('ovPages').textContent = totalPages;
       document.getElementById('ovSub1').textContent = todayPv > 0 ? `${dict.across(visible.length)} · ${dict.todayLabel(todayPv)}` : dict.across(visible.length);
-      document.getElementById('ovSub2').textContent = dict.across(visible.length);
+      document.getElementById('ovSub2').textContent = todayUv > 0 ? `${dict.across(visible.length)} · ${dict.todayUvLabel(todayUv)}` : dict.across(visible.length);
       document.getElementById('ovSub3').textContent = dict.activeDomains(visible.length);
       document.getElementById('ovSub4').textContent = dict.across(visible.length);
       document.getElementById('sidebarStoreInfo').textContent = (statusData.blobConnected ? 'Blob: ' : 'Disconnected: ') + statusData.blobStoreName;
@@ -932,7 +1032,7 @@
         dict.envMeta(statusData) + (hiddenCount > 0 ? ` | ${dict.hiddenNote(hiddenCount)}` : '');
 
       const trendBox = document.getElementById('overviewTrendBox');
-      if (trendBox) trendBox.innerHTML = renderTrendCard(mergedDaily, dict.trendTitle);
+      if (trendBox) trendBox.innerHTML = renderTrendCard(mergedDaily, mergedDailyUv, trendDays);
 
       const topSite = visible[0];
       const topPages = topSite ? (domainPagesCache.get(topSite.name) || []).slice(0, 5) : [];
@@ -1017,23 +1117,29 @@
 
     function renderAnalyticsView() {
       const dict = I18N[currentLang];
-      const domains = getDomainsGrouped();
+      const allDomains = getDomainsGrouped(true);
+      const visibleDomains = getDomainsGrouped(false);
       const pillsEl = document.getElementById('domainPills');
 
-      if (!domains.length) {
+      if (!allDomains.length) {
         pillsEl.innerHTML = '';
         document.getElementById('analyticsBody').innerHTML = `<div class="empty-box">${dict.noDomains}</div>`;
         return;
       }
 
-      if (!selectedDomain || !domains.some(d => d.name === selectedDomain)) {
-        selectDomain(domains[0].name, true);
+      if (!selectedDomain || !allDomains.some(d => d.name === selectedDomain)) {
+        const fallback = visibleDomains[0] || allDomains[0];
+        selectDomain(fallback.name, true);
         return;
       }
 
-      pillsEl.innerHTML = domains.map(d => `
-        <button class="domain-pill ${d.name === selectedDomain ? 'active' : ''}" onclick="selectDomain('${escapeHtml(d.name)}')" type="button">${escapeHtml(d.name)}</button>
-      `).join('');
+      const curDomainObj = allDomains.find(d => d.name === selectedDomain);
+      const isCurHidden = hiddenDomains.has(selectedDomain);
+      const pillList = isCurHidden ? [...visibleDomains, curDomainObj] : visibleDomains;
+      pillsEl.innerHTML = pillList.map(d => {
+        const h = hiddenDomains.has(d.name);
+        return `<button class="domain-pill ${d.name === selectedDomain ? 'active' : ''}" onclick="selectDomain('${escapeHtml(d.name)}')" type="button">${escapeHtml(d.name)}${h ? ` (${dict.hiddenBadge})` : ''}</button>`;
+      }).join('');
 
       const filtered = draftPages.filter(p => {
         if (!searchQuery) return true;
@@ -1052,12 +1158,11 @@
       if (pageIndex >= totalPages) pageIndex = totalPages - 1;
       const slice = filtered.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
 
-      const curDomainObj = domains.find(d => d.name === selectedDomain);
       const isLoadingPages = Boolean(loadingPagesProgress && loadingPagesProgress.host === selectedDomain);
       const lowViewCount = isLoadingPages ? 0 : getPruneTargets(pruneThreshold).length;
       document.getElementById('analyticsBody').innerHTML = `
         <div class="page-header" style="margin-bottom:18px;">
-          <h2 style="font-size:1.3rem;font-weight:700;">${escapeHtml(selectedDomain)}</h2>
+          <h2 style="font-size:1.3rem;font-weight:700;display:flex;align-items:center;gap:8px;">${escapeHtml(selectedDomain)}${isCurHidden ? `<span class="mini-badge">${dict.hiddenBadge}</span>` : ''}</h2>
           <div class="row" style="gap:10px;align-items:center;">
             <div class="prune-bar">
               <span class="prune-label">${dict.prunePrefix}</span>
@@ -1086,7 +1191,7 @@
             <input type="number" min="0" value="${draftSiteUv}" style="width:100%;" oninput="draftSiteUv=Math.max(0,parseInt(this.value||0,10));document.getElementById('liveUvDisplay').textContent=draftSiteUv.toLocaleString()" />
           </div>
         </div>
-        ${renderTrendCard(curDomainObj?.daily || {}, dict.trendTitle)}
+        ${renderTrendCard(curDomainObj?.daily || {}, curDomainObj?.dailyUv || {}, trendDays)}
 
         <div class="section-label">${dict.pageAnalyticsLabel} <span style="font-weight:400;text-transform:none;">${dict.pagesSuffix(draftPages.length)}</span></div>
         <div class="table-toolbar">
@@ -1300,37 +1405,49 @@
     window.saveSingleRow = async function (path) {
       const item = draftPages.find(p => p.path === path);
       if (!item || !selectedDomain) return;
-      await api('/api/admin/stats', {
-        method: 'PUT',
-        body: JSON.stringify({ kind: 'page', url: `https://${selectedDomain}${path}`, page_pv: item.views }),
-      });
-      await loadAllData();
-      selectDomain(selectedDomain, true);
-      const m = document.getElementById('analyticsSaveMsg');
-      if (m) m.textContent = I18N[currentLang].savedMsg;
+      try {
+        await api('/api/admin/stats', {
+          method: 'PUT',
+          body: JSON.stringify({ kind: 'page', url: `https://${selectedDomain}${path}`, page_pv: item.views }),
+        });
+        await loadAllData();
+        selectDomain(selectedDomain, true);
+        const m = document.getElementById('analyticsSaveMsg');
+        if (m) m.textContent = I18N[currentLang].savedMsg;
+      } catch (err) {
+        handleApiError(err, 'analyticsSaveMsg');
+      }
     };
 
     window.addNewPage = async function (e) {
       e.preventDefault();
       if (!selectedDomain) return;
-      let path = document.getElementById('newPagePathInput').value.trim();
-      if (!path.startsWith('/')) path = '/' + path;
-      const views = Math.max(0, parseInt(document.getElementById('newPageViewsInput').value || 0, 10));
-      await api('/api/admin/stats', {
-        method: 'PUT',
-        body: JSON.stringify({ kind: 'page', url: `https://${selectedDomain}${path}`, page_pv: views }),
-      });
-      await loadAllData();
-      selectDomain(selectedDomain, true);
+      try {
+        let path = document.getElementById('newPagePathInput').value.trim();
+        if (!path.startsWith('/')) path = '/' + path;
+        const views = Math.max(0, parseInt(document.getElementById('newPageViewsInput').value || 0, 10));
+        await api('/api/admin/stats', {
+          method: 'PUT',
+          body: JSON.stringify({ kind: 'page', url: `https://${selectedDomain}${path}`, page_pv: views }),
+        });
+        await loadAllData();
+        selectDomain(selectedDomain, true);
+      } catch (err) {
+        handleApiError(err, 'analyticsSaveMsg');
+      }
     };
 
     window.deletePage = async function (key, path) {
       if (!confirm(I18N[currentLang].confirmDelPage(path))) return;
-      if (key) {
-        await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ key }) });
+      try {
+        if (key) {
+          await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ key }) });
+        }
+        await loadAllData();
+        selectDomain(selectedDomain, true);
+      } catch (err) {
+        handleApiError(err, 'analyticsSaveMsg');
       }
-      await loadAllData();
-      selectDomain(selectedDomain, true);
     };
 
     window.pruneLowViewPages = async function () {
@@ -1388,14 +1505,18 @@
 
     window.deleteDomain = async function (domain) {
       if (!confirm(I18N[currentLang].confirmDelDomain(domain))) return;
-      let remaining = 1;
-      while (remaining > 0) {
-        const res = await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ domain }) });
-        remaining = Number(res.data?.remaining || 0);
+      try {
+        let remaining = 1;
+        while (remaining > 0) {
+          const res = await api('/api/admin/stats', { method: 'DELETE', body: JSON.stringify({ domain }) });
+          remaining = Number(res.data?.remaining || 0);
+        }
+        if (selectedDomain === domain) selectedDomain = null;
+        await loadAllData();
+        renderDomainsView();
+      } catch (err) {
+        handleApiError(err, 'addDomainMsg');
       }
-      if (selectedDomain === domain) selectedDomain = null;
-      await loadAllData();
-      renderDomainsView();
     };
 
     async function loadAllData() {
@@ -1440,11 +1561,19 @@
     document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
     document.getElementById('langToggle').addEventListener('click', () => applyLang(currentLang === 'zh' ? 'en' : 'zh'));
     document.getElementById('langToggleLogin').addEventListener('click', () => applyLang(currentLang === 'zh' ? 'en' : 'zh'));
-    document.getElementById('refreshAllBtn').addEventListener('click', loadAllData);
-    document.getElementById('analyticsSyncBtn').addEventListener('click', loadAllData);
+    document.getElementById('refreshAllBtn').addEventListener('click', async () => {
+      try { await loadAllData(); } catch (err) { handleApiError(err, 'overviewEnvMeta'); }
+    });
+    document.getElementById('analyticsSyncBtn').addEventListener('click', async () => {
+      try { await loadAllData(); } catch (err) { handleApiError(err, 'analyticsSaveMsg'); }
+    });
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-      await api('/api/admin/logout', { method: 'POST' });
-      init();
+      try {
+        await api('/api/admin/logout', { method: 'POST' });
+        await init();
+      } catch (err) {
+        handleApiError(err, 'overviewEnvMeta');
+      }
     });
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -1461,38 +1590,48 @@
       e.preventDefault();
       const raw = document.getElementById('newDomainInput').value.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
       if (!raw) return;
-      await api('/api/admin/stats', { method: 'PUT', body: JSON.stringify({ kind: 'site', url: `https://${raw}/`, site_pv: 0, site_uv: 0 }) });
-      document.getElementById('newDomainInput').value = '';
-      await loadAllData();
-      renderDomainsView();
+      try {
+        await api('/api/admin/stats', { method: 'PUT', body: JSON.stringify({ kind: 'site', url: `https://${raw}/`, site_pv: 0, site_uv: 0 }) });
+        document.getElementById('newDomainInput').value = '';
+        const msgEl = document.getElementById('addDomainMsg');
+        if (msgEl) msgEl.textContent = '';
+        await loadAllData();
+        renderDomainsView();
+      } catch (err) {
+        handleApiError(err, 'addDomainMsg');
+      }
     });
 
     document.getElementById('exportBtn').addEventListener('click', async () => {
-      const includeUv = document.getElementById('exportIncludeUv').checked;
       const msg = document.getElementById('backupMsg');
-      const allEntries = {};
-      let cursor = null;
-      let exportedAt = new Date().toISOString();
-      do {
-        const qs = new URLSearchParams({
-          includeUv: String(includeUv),
-          paginate: 'cursor',
-          limit: '19',
-        });
-        if (cursor) qs.set('cursor', cursor);
-        const res = await api('/api/admin/backup?' + qs.toString());
-        Object.assign(allEntries, res.data.entries || {});
-        exportedAt = res.data.exportedAt || exportedAt;
-        msg.textContent = `${Object.keys(allEntries).length} ...`;
-        cursor = res.data.nextCursor || null;
-      } while (cursor);
-      msg.textContent = '';
-      const payload = { exportedAt, version: 2, count: Object.keys(allEntries).length, entries: allEntries };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'eocount-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-      a.click();
+      try {
+        const includeUv = document.getElementById('exportIncludeUv').checked;
+        const allEntries = {};
+        let cursor = null;
+        let exportedAt = new Date().toISOString();
+        do {
+          const qs = new URLSearchParams({
+            includeUv: String(includeUv),
+            paginate: 'cursor',
+            limit: '19',
+          });
+          if (cursor) qs.set('cursor', cursor);
+          const res = await api('/api/admin/backup?' + qs.toString());
+          Object.assign(allEntries, res.data.entries || {});
+          exportedAt = res.data.exportedAt || exportedAt;
+          msg.textContent = `${Object.keys(allEntries).length} ...`;
+          cursor = res.data.nextCursor || null;
+        } while (cursor);
+        msg.textContent = '';
+        const payload = { exportedAt, version: 2, count: Object.keys(allEntries).length, entries: allEntries };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'eocount-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+      } catch (err) {
+        handleApiError(err, 'backupMsg');
+      }
     });
 
     document.getElementById('importFile').addEventListener('change', async (e) => {

@@ -12,27 +12,58 @@ import {
   getVisitorHash16,
 } from './hash.js';
 
-async function fetchBusuanziBaseline(host, path) {
+const DEFAULT_BUSUANZI_HOST = 'busuanzi.ibruce.info';
+
+export function resolveBusuanziEndpoint(env) {
+  const raw = (env?.BUSUANZI_HOST || '').trim();
+  const candidate = !raw
+    ? `https://${DEFAULT_BUSUANZI_HOST}`
+    : /^https?:\/\//i.test(raw)
+      ? raw
+      : /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /^javascript:/i.test(raw)
+        ? raw
+        : `https://${raw}`;
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      parsed = new URL(`https://${DEFAULT_BUSUANZI_HOST}`);
+    }
+  } catch {
+    parsed = new URL(`https://${DEFAULT_BUSUANZI_HOST}`);
+  }
+
+  if (!parsed.pathname || parsed.pathname === '/') {
+    parsed.pathname = '/busuanzi';
+  }
+  if (!parsed.searchParams.has('jsonpCallback')) {
+    parsed.searchParams.set('jsonpCallback', 'BusuanziCallback_0');
+  }
+
+  return { host: parsed.host, url: parsed.toString() };
+}
+
+async function fetchBusuanziBaseline(host, path, env) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 1500);
   try {
+    const { url } = resolveBusuanziEndpoint(env);
     const targetUrl = `https://${host}${path}`;
-    const res = await fetch(
-      `https://busuanzi.ibruce.info/busuanzi?jsonpCallback=BusuanziCallback_0`,
-      {
-        headers: {
-          Referer: targetUrl,
-          'User-Agent': 'Mozilla/5.0 (compatible; Eocount/1.0)',
-        },
-        signal: controller.signal,
-      }
-    );
+    const res = await fetch(url, {
+      headers: {
+        Referer: targetUrl,
+        'User-Agent': 'Mozilla/5.0 (compatible; Eocount/1.0)',
+      },
+      signal: controller.signal,
+    });
     clearTimeout(timeout);
     if (!res.ok) return null;
     const text = await res.text();
-    const match = text.match(/BusuanziCallback_0\((.*)\)/);
-    if (!match) return null;
-    const data = JSON.parse(match[1]);
+    const trimmed = text.trim();
+    const match = trimmed.match(/BusuanziCallback_0\(([\s\S]*)\)/);
+    const raw = JSON.parse(match ? match[1] : trimmed);
+    const data = raw?.data && typeof raw.data === 'object' ? raw.data : raw;
     return {
       site_pv: Number(data?.site_pv || 0),
       site_uv: Number(data?.site_uv || 0),
@@ -66,16 +97,18 @@ function getTodayDateKey(nowMs) {
   return new Date(nowMs + 8 * 3600_000).toISOString().slice(0, 10);
 }
 
-function updateDailyStats(existingDaily, todayKey) {
+function updateDailyStats(existingDaily, todayKey, delta = 1) {
   const next =
     existingDaily && typeof existingDaily === 'object' && !Array.isArray(existingDaily)
       ? { ...existingDaily }
       : {};
-  next[todayKey] = Number(next[todayKey] || 0) + 1;
+  if (delta > 0) {
+    next[todayKey] = Number(next[todayKey] || 0) + delta;
+  }
 
   const keys = Object.keys(next).sort();
-  if (keys.length > 30) {
-    const pruneCount = keys.length - 30;
+  if (keys.length > 365) {
+    const pruneCount = keys.length - 365;
     for (let i = 0; i < pruneCount; i++) {
       delete next[keys[i]];
     }
@@ -105,7 +138,7 @@ export async function recordVisit(kv, host, path, ip, ua, env, waitUntil = null)
     env?.AUTO_MIGRATE_BUSUANZI === 'true' &&
     (!existingSite || !existingPage)
   ) {
-    bszBaseline = await fetchBusuanziBaseline(host, path);
+    bszBaseline = await fetchBusuanziBaseline(host, path, env);
   }
 
   const now = Date.now();
@@ -126,7 +159,9 @@ export async function recordVisit(kv, host, path, ip, ua, env, waitUntil = null)
   const nextSiteUv = baseSiteUv + (isNewVisitor ? 1 : 0);
   const nextPagePv = basePagePv + 1;
 
-  const daily = updateDailyStats(existingSite?.daily, getTodayDateKey(now));
+  const todayKey = getTodayDateKey(now);
+  const daily = updateDailyStats(existingSite?.daily, todayKey, 1);
+  const dailyUv = updateDailyStats(existingSite?.dailyUv, todayKey, isNewVisitor ? 1 : 0);
 
   const writes = [
     putJson(kv, sKey, {
@@ -134,6 +169,7 @@ export async function recordVisit(kv, host, path, ip, ua, env, waitUntil = null)
       site_pv: nextSitePv,
       site_uv: nextSiteUv,
       daily,
+      ...(Object.keys(dailyUv).length > 0 ? { dailyUv } : {}),
       updatedAt: now,
     }),
     putJson(kv, pKey, {

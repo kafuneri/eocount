@@ -14,6 +14,7 @@
 
   var COUNTER_IDS = ['site_pv', 'page_pv', 'site_uv'];
   var REQUEST_TIMEOUT = 5000;
+  window.eocountLastError = null;
 
   function getCacheKey() {
     return 'eocount:' + window.location.pathname;
@@ -80,11 +81,27 @@
         signal: controller.signal,
       });
       clearTimeout(timer);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      var json = await res.json();
-      return extractCounterData(json);
+      var json = await res.json().catch(function () { return null; });
+      if (!res.ok) {
+        window.eocountLastError = {
+          status: res.status,
+          message: (json && json.message) || ('HTTP ' + res.status),
+        };
+        return null;
+      }
+      var extracted = extractCounterData(json);
+      if (extracted) {
+        window.eocountLastError = null;
+      } else {
+        window.eocountLastError = { status: res.status, message: 'Invalid response' };
+      }
+      return extracted;
     } catch (err) {
       clearTimeout(timer);
+      window.eocountLastError = {
+        status: 0,
+        message: err && err.name === 'AbortError' ? 'Timeout' : (err && err.message) || 'Network error',
+      };
       return null;
     }
   }

@@ -244,9 +244,34 @@ export async function onRequestPost({ request, env }) {
       }
 
       if (isSiteKey(key)) {
+        const mergeDailyMaps = (a, b) => {
+          const merged = {};
+          for (const src of [a, b]) {
+            if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+            for (const [dKey, dVal] of Object.entries(src)) {
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(dKey)) continue;
+              const num = Math.max(0, Number(dVal || 0));
+              if (num > Number(merged[dKey] || 0)) merged[dKey] = num;
+            }
+          }
+          const sorted = Object.keys(merged).sort();
+          if (sorted.length > 365) {
+            for (let i = 0; i < sorted.length - 365; i++) delete merged[sorted[i]];
+          }
+          return merged;
+        };
         const mergedPv = Math.max(Number(existing.site_pv || 0), Number(incoming.site_pv || 0));
         const mergedUv = Math.max(Number(existing.site_uv || 0), Number(incoming.site_uv || 0));
-        if (mergedPv > Number(existing.site_pv || 0) || mergedUv > Number(existing.site_uv || 0)) {
+        const mergedDaily = mergeDailyMaps(existing.daily, incoming.daily);
+        const mergedDailyUv = mergeDailyMaps(existing.dailyUv, incoming.dailyUv);
+        const dailyChanged = JSON.stringify(mergedDaily) !== JSON.stringify(existing.daily || {});
+        const dailyUvChanged = JSON.stringify(mergedDailyUv) !== JSON.stringify(existing.dailyUv || {});
+        if (
+          mergedPv > Number(existing.site_pv || 0) ||
+          mergedUv > Number(existing.site_uv || 0) ||
+          dailyChanged ||
+          dailyUvChanged
+        ) {
           await putJson(
             store,
             key,
@@ -255,6 +280,8 @@ export async function onRequestPost({ request, env }) {
               host: incoming.host || existing.host,
               site_pv: mergedPv,
               site_uv: mergedUv,
+              ...(Object.keys(mergedDaily).length > 0 ? { daily: mergedDaily } : {}),
+              ...(Object.keys(mergedDailyUv).length > 0 ? { dailyUv: mergedDailyUv } : {}),
               updatedAt: now,
             },
             1

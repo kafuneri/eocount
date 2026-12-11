@@ -1,6 +1,7 @@
 import { requireAdmin } from '../../_shared/auth.js';
 import { getJson, getStorage, listKeys, mapConcurrent } from '../../_shared/blob-adapter.js';
 import { corsPreflightResponse, jsonResponse } from '../../_shared/cors.js';
+import { resolveBusuanziEndpoint } from '../../_shared/counter-service.js';
 import { isPageKey, isSiteKey } from '../../_shared/hash.js';
 
 export function onRequestOptions() {
@@ -92,6 +93,7 @@ export async function onRequestGet({ request, env }) {
       allowedDomains: env?.ALLOWED_DOMAINS || '',
       filterBots: env?.FILTER_BOTS !== 'false',
       autoMigrateBusuanzi: env?.AUTO_MIGRATE_BUSUANZI === 'true',
+      busuanziHost: resolveBusuanziEndpoint(env).host,
       summary: {
         totalSites,
         totalPages,

@@ -258,6 +258,7 @@ export async function onRequestPut({ request, env }) {
           site_pv: Number(body.site_pv ?? existingSite.site_pv ?? 0),
           site_uv: Number(body.site_uv ?? existingSite.site_uv ?? 0),
           ...(existingSite.daily ? { daily: existingSite.daily } : {}),
+          ...(existingSite.dailyUv ? { dailyUv: existingSite.dailyUv } : {}),
           updatedAt: now,
         };
         await putJson(store, siteKey, siteData, 1);
@@ -304,6 +305,7 @@ export async function onRequestPut({ request, env }) {
           site_pv: Number(body.site_pv ?? existing.site_pv ?? 0),
           site_uv: Number(body.site_uv ?? existing.site_uv ?? 0),
           ...(existing.daily ? { daily: existing.daily } : {}),
+          ...(existing.dailyUv ? { dailyUv: existing.dailyUv } : {}),
           updatedAt: now,
         };
         await putJson(store, key, data, 1);

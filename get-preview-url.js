@@ -26,7 +26,7 @@ async function getPreviewUrl () {
   }
 
   const projectConfigPath = path.resolve('.edgeone/project.json')
-  let projectName = 'functions-kv'
+  let projectName = 'eocount'
   if (fs.existsSync(projectConfigPath)) {
     try {
       const cfg = JSON.parse(fs.readFileSync(projectConfigPath, 'utf8'))

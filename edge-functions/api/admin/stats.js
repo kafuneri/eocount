@@ -250,8 +250,8 @@ export async function onRequestDelete({ request, env }) {
     }
 
     if (action === 'prune') {
-      const threshold = Math.max(1, parseInt(body?.threshold, 10) || 0);
-      if (threshold < 1) {
+      const threshold = parseInt(body?.threshold, 10);
+      if (!Number.isFinite(threshold) || threshold < 1) {
         return jsonResponse({ status: 'error', message: 'Invalid threshold' }, 400);
       }
       const result = await callRpc(

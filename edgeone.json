@@ -6,10 +6,6 @@
     {
       "source": "/js",
       "destination": "/assets/client.min.js"
-    },
-    {
-      "source": "/log",
-      "destination": "/api/v1/log"
     }
   ],
   "headers": [

@@ -51,21 +51,13 @@ export function isDomainAllowed(hostOrHostname, env) {
   });
 }
 
-export function getClientIp(request) {
-  const headers = request.headers;
-  const eoIp = headers.get('eo-connecting-ip');
-  if (eoIp) return eoIp.trim();
-
-  const realIp = headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
-
-  const forwarded = headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
-
-  const cfIp = headers.get('cf-connecting-ip');
-  if (cfIp) return cfIp.trim();
-
-  return 'unknown';
+export function getClientIp(request, context) {
+  const ip =
+    request?.eo?.clientIp ||
+    context?.eo?.clientIp ||
+    context?.clientIp ||
+    '';
+  return typeof ip === 'string' && ip.trim() ? ip.trim() : 'unknown';
 }
 
 const BOT_PATTERN =

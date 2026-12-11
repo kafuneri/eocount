@@ -14,7 +14,7 @@ A lightweight, serverless website traffic counter (PV/UV) built on **Tencent Clo
 | :--- | :--- | :--- |
 | **Idle & Maintenance** | Zero DB provisioning, **never auto-pauses on idle** | Free-tier PG **auto-pauses after 7 idle days** (one-click console resume) |
 | **Concurrency & Latency** | Strong read + `waitUntil` background write (**~250–500 ms**); sub-200ms burst retries may read stale | Single `db.rpc()` row locks increment atomically (**0 lost counts**, **~239 ms** measured) |
-| **UV Dedup Scaling** | 64 sharded JSON buckets (`sites/<host>/uv/<bucket>.json`), low Blob write cost | Primary-key B-tree `eocount_visitors(host, visitor_hash)`, $O(\log N)$ |
+| **UV Dedup Scaling** | 64 sharded JSON buckets (`sites/<host>/uv/<bucket>.json`), low Blob write cost | Primary-key B-tree `eocount_visitors(host, visitor_hash)`, `O(log N)` |
 | **Dashboard UX** | Chunked loading bar, dirty-only save, chunked low-view prune, local `localStorage` pin/hide | Global Top Pages, server search/sort/pagination, single-SQL prune, cloud pin/hide |
 | **Free-Tier Quotas** | **1 GB** storage; **1M reads + 200k writes/lists + 10 GB egress/month** | **100 MB** DB (~8.1 MB system baseline, ~91.9 MB usable); no monthly op cap in Beta |
 | **Backup Schema** | Key-map `version: 2` JSON & simplified `items` JSON | Native relational `version: 3` JSON & simplified `items` JSON |
@@ -87,8 +87,9 @@ Site Visitors: <span id="vercount_value_site_uv">Loading</span>
     - **Method B (Online Upstash REST API)**: Query `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` via read-only `SCAN` + `GET`/`HGETALL`/`PFCOUNT`/`SCARD` and export JSON. (`PFCOUNT` restores the `site_uv` HyperLogLog baseline; Redis Sets of visitor hashes can also be placed into `version: 2` `uv` bucket entries.)
   - Supported JSON import formats (default `Math.max` merge mode is safe):
 
+**Format 1: Simplified `items` array (great for Vercount / Redis totals)**
+
 ```json
-// Format 1: Simplified items array (great for Vercount / Redis totals)
 {
   "items": [
     { "url": "https://blog.example.com/", "site_pv": 25599, "site_uv": 9402 },
@@ -97,8 +98,9 @@ Site Visitors: <span id="vercount_value_site_uv">Loading</span>
 }
 ```
 
+**Format 2: Blob `version: 2` backup format (includes `daily` / `dailyUv` & optional 64 UV buckets)**
+
 ```json
-// Format 2: Blob version 2 backup format (includes daily/dailyUv & optional 64 UV buckets)
 {
   "version": 2,
   "entries": {

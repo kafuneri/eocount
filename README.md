@@ -14,7 +14,7 @@
 | :--- | :--- | :--- |
 | **零运维与休眠** | 无需建库/建表，**永不休眠**（适合低频站点长期零干预运行） | 免费版 PG **连续 7 天无请求会休眠备份**（控制台一键恢复） |
 | **并发写入特性** | 强一致读 + `waitUntil` 后台写，**250–500 ms**；极短间隔（~200ms）连点可能覆盖 | 单次 `db.rpc()` 事务内行锁原子递增，**0 丢数**，实测约 **~239 ms** |
-| **UV 去重扩展** | 64 个 JSON 桶分片存储（`sites/<域名>/uv/<桶>.json`），节省写入次数 | 主键索引 `eocount_visitors(host, visitor_hash)`，$O(\log N)$ 恒快 |
+| **UV 去重扩展** | 64 个 JSON 桶分片存储（`sites/<域名>/uv/<桶>.json`），节省写入次数 | 主键索引 `eocount_visitors(host, visitor_hash)`，`O(log N)` 恒快 |
 | **后台交互能力** | 分批进度加载、按脏数据增量保存、分批清理低访问记录、本地 `localStorage` 置顶/隐藏 | 全站真实 Top 5、服务端搜索/排序/分页、单条 SQL 清理、云端置顶/隐藏 |
 | **免费版配额上限** | 总空间 **1 GB**；每月 **100 万次读 + 20 万次写/列举 + 10 GB 传输** | 单库 **100 MB**（含约 8.1 MB 系统底噪，约 91.9 MB 可用） |
 | **备份导入导出** | Blob 目录映射 `version: 2` JSON 与简化 `items` JSON | 原生表结构 `version: 3` JSON 与简化 `items` JSON |
@@ -88,8 +88,9 @@
     - **方法 B（在线 Upstash REST API）**：使用 `UPSTASH_REDIS_REST_URL` 与 `UPSTASH_REDIS_REST_TOKEN` 执行只读 `SCAN` + `GET`/`HGETALL`/`PFCOUNT`/`SCARD`（若 Vercount 用 HyperLogLog 存 UV，可通过 `PFCOUNT` 恢复 `site_uv` 基数继续累加；若原库用 Set 存访客哈希，也可按 `sites/<host>/uv/<bucket>.json` 写入 `version: 2` 的 `entries`）。
   - 两种可导入 JSON 格式示例（默认使用 `max` 取较大值模式即可）：
 
+**格式 1：简化 `items` 数组（适合导入站点总计、页面浏览量及从 Vercount / Redis 迁移）**
+
 ```json
-// 格式 1：简化 items 数组（适合导入站点总计、页面浏览量及从 Vercount / Redis 迁移）
 {
   "items": [
     { "url": "https://blog.example.com/", "site_pv": 25599, "site_uv": 9402 },
@@ -98,8 +99,9 @@
 }
 ```
 
+**格式 2：Blob `version: 2` 完整结构（可同时导入 `daily` / `dailyUv` 趋势与 64 桶访客哈希）**
+
 ```json
-// 格式 2：Blob version: 2 完整结构（可同时导入 daily/dailyUv 趋势与 64 桶访客哈希）
 {
   "version": 2,
   "entries": {
